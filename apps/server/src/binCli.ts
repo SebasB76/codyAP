@@ -310,7 +310,7 @@ function makeSubcommandEntries(
     },
     {
       name: "team",
-      description: "Host a T3 Code server for each person on a team (Linux, as root).",
+      description: "Host a codyAP server for each person on a team (Linux, as root).",
       load: () => import("./cli/team.ts").then((m) => m.teamCommand),
     },
     {

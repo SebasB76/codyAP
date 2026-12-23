@@ -1643,6 +1643,75 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "team-read": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Read the team space ${{ count }} time`,
+                other: part`Read the team space ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to read the team space ${{ count }} time`,
+                other: part`Tried to read the team space ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "team-write": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Saved ${{ count }} team note`,
+                other: part`Saved ${{ count }} team notes`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to save ${{ count }} team note`,
+                other: part`Tried to save ${{ count }} team notes`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "team-update": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Updated ${{ count }} team note`,
+                other: part`Updated ${{ count }} team notes`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to update ${{ count }} team note`,
+                other: part`Tried to update ${{ count }} team notes`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "widget-delete": {
       const count = selected.length;
       label = done
