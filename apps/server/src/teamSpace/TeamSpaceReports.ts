@@ -59,6 +59,11 @@ const pullRequestsOf = (thread: OrchestrationV2ThreadShell): ReadonlyArray<TeamP
     state: snapshot === null ? null : snapshot.isDraft ? "draft" : snapshot.state,
   }));
 
+const LOCAL_FILE_LINK =
+  /(?<!!)\[([^\]]+)\]\((?:<(?:file:\/\/)?\/[^>]*>|(?:file:\/\/)?\/[^)\s]*)\)/g;
+
+const withoutLocalLinks = (text: string) => text.replaceAll(LOCAL_FILE_LINK, "$1");
+
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const team = yield* TeamSpace.TeamSpace;
@@ -79,7 +84,7 @@ export const layer = Layer.effectDiscard(
         (item) => item.type === "assistant_message" && item.text.trim() !== "",
       );
       return reply?.type === "assistant_message"
-        ? graphemePrefix(reply.text, TEAM_ENTRY_TEXT_MAX)
+        ? graphemePrefix(withoutLocalLinks(reply.text), TEAM_ENTRY_TEXT_MAX)
         : "";
     });
 
