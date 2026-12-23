@@ -16,6 +16,7 @@ import { definition } from "../shared/definition.ts";
 import * as GitHubAgentEnvironment from "./gitHubAgentEnvironment.ts";
 import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
+import * as GitHubCliSignIn from "./GitHubCliSignIn.ts";
 import * as GitHubMediaFetch from "./gitHubMediaFetch.ts";
 import * as GitHubPullRequestApi from "./GitHubPullRequestApi.ts";
 import * as GitHubPullRequestProvider from "./GitHubPullRequestProvider.ts";
@@ -36,6 +37,7 @@ const makeSignIn = Effect.gen(function* () {
   const appSignIn = yield* GitHubAppSignIn.GitHubAppSignIn;
   const appAccess = yield* GitHubAppAccess.GitHubAppAccess;
   const kind: SourceControlProviderKind = definition.kind;
+  if (!appSignIn.enabled) return yield* GitHubCliSignIn.make;
   return {
     start: appSignIn.start,
     wait: (host) =>
