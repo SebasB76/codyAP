@@ -1,0 +1,393 @@
+import {
+  type TeamChannel,
+  TeamChannelId,
+  TeamEntry,
+  TeamEntryId,
+  TeamPullRequest,
+  type TeamSpaceCreateChannelInput,
+  TeamSpaceError,
+  type TeamSpaceEvent,
+  type TeamSpacePostInput,
+  type TeamSpaceSearchInput,
+  type TeamSpaceUpdateInput,
+} from "@t3tools/contracts/teamSpace";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
+import * as Schema from "effect/Schema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as NodeCrypto from "node:crypto";
+
+import type { TeamSpaceWorkInput } from "./protocol.ts";
+
+const RECENT_PER_CHANNEL = 200;
+const SEARCH_LIMIT = 40;
+const GENERAL_CHANNEL = "general";
+const CHANNEL_CREATOR = "codyAP";
+
+const ChannelRow = Schema.Struct({
+  id: TeamChannelId,
+  name: Schema.String,
+  repositoryKey: Schema.NullOr(Schema.String),
+  repositoryName: Schema.NullOr(Schema.String),
+  remoteUrl: Schema.NullOr(Schema.String),
+  webUrl: Schema.NullOr(Schema.String),
+  createdBy: Schema.String,
+  createdAt: Schema.String,
+});
+
+const EntryRow = Schema.Struct({
+  id: TeamEntryId,
+  channelId: TeamChannelId,
+  kind: TeamEntry.fields.kind,
+  title: Schema.NullOr(Schema.String),
+  text: Schema.String,
+  status: TeamEntry.fields.status,
+  member: Schema.String,
+  agent: Schema.NullOr(Schema.String),
+  environmentId: Schema.NullOr(Schema.String),
+  threadId: Schema.NullOr(Schema.String),
+  replyTo: Schema.NullOr(TeamEntryId),
+  pullRequests: Schema.fromJsonString(Schema.Array(TeamPullRequest)),
+  createdAt: Schema.String,
+  updatedAt: Schema.String,
+});
+
+const decodeChannels = Schema.decodeUnknownEffect(Schema.Array(ChannelRow));
+const decodeEntries = Schema.decodeUnknownEffect(Schema.Array(EntryRow));
+const encodePullRequests = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Array(TeamPullRequest)),
+);
+
+const toChannel = (row: typeof ChannelRow.Type): TeamChannel => ({
+  id: row.id,
+  name: row.name,
+  repository:
+    row.repositoryKey === null || row.repositoryName === null || row.remoteUrl === null
+      ? null
+      : {
+          key: row.repositoryKey,
+          name: row.repositoryName,
+          remoteUrl: row.remoteUrl,
+          webUrl: row.webUrl,
+        },
+  createdBy: row.createdBy,
+  createdAt: row.createdAt,
+});
+
+const toEntry = (row: typeof EntryRow.Type): TeamEntry => ({
+  id: row.id,
+  channelId: row.channelId,
+  kind: row.kind,
+  title: row.title,
+  text: row.text,
+  status: row.status,
+  author: { member: row.member, agent: row.agent },
+  thread:
+    row.environmentId === null || row.threadId === null
+      ? null
+      : ({ environmentId: row.environmentId, threadId: row.threadId } as TeamEntry["thread"]),
+  replyTo: row.replyTo,
+  pullRequests: row.pullRequests,
+  createdAt: row.createdAt,
+  updatedAt: row.updatedAt,
+});
+
+const hashToken = (token: string) => NodeCrypto.createHash("sha256").update(token).digest("hex");
+
+const toSearchExpression = (query: string) =>
+  query
+    .split(/\s+/u)
+    .filter((word) => word !== "")
+    .map((word) => `"${word.replaceAll('"', '""')}"*`)
+    .join(" ");
+
+const refuse = (reason: TeamSpaceError["reason"], message: string) =>
+  new TeamSpaceError({ reason, message });
+
+const internal = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.mapError(effect, (cause) =>
+    cause instanceof TeamSpaceError
+      ? cause
+      : new TeamSpaceError({
+          reason: "internal",
+          message: "The team space could not read or save its data.",
+          cause,
+        }),
+  );
+
+export class TeamSpaceStore extends Context.Service<
+  TeamSpaceStore,
+  {
+    readonly changes: PubSub.PubSub<TeamSpaceEvent>;
+    readonly issueToken: (member: string) => Effect.Effect<string, TeamSpaceError>;
+    readonly revoke: (member: string) => Effect.Effect<void, TeamSpaceError>;
+    readonly memberOf: (token: string) => Effect.Effect<string | undefined, TeamSpaceError>;
+    readonly members: Effect.Effect<ReadonlyArray<string>, TeamSpaceError>;
+    readonly read: Effect.Effect<
+      { readonly channels: ReadonlyArray<TeamChannel>; readonly entries: ReadonlyArray<TeamEntry> },
+      TeamSpaceError
+    >;
+    readonly createChannel: (
+      member: string,
+      input: TeamSpaceCreateChannelInput,
+    ) => Effect.Effect<TeamChannel, TeamSpaceError>;
+    readonly post: (
+      member: string,
+      input: TeamSpacePostInput & { readonly agent: string | null },
+    ) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly update: (input: TeamSpaceUpdateInput) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly remove: (member: string, id: TeamEntryId) => Effect.Effect<void, TeamSpaceError>;
+    readonly reportWork: (
+      member: string,
+      input: TeamSpaceWorkInput,
+    ) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly search: (
+      input: TeamSpaceSearchInput,
+    ) => Effect.Effect<ReadonlyArray<TeamEntry>, TeamSpaceError>;
+  }
+>()("t3/teamSpace/TeamSpaceStore") {}
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const random = yield* SecureRandom.SecureRandom;
+  const changes = yield* PubSub.unbounded<TeamSpaceEvent>();
+  const announce = (event: TeamSpaceEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
+  const now = Effect.map(DateTime.now, DateTime.formatIso);
+
+  yield* sql`PRAGMA busy_timeout = 5000`;
+  yield* sql`PRAGMA journal_mode = WAL`;
+  yield* sql`
+    CREATE TABLE IF NOT EXISTS members (
+      name TEXT PRIMARY KEY,
+      token_hash TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL
+    )
+  `;
+  yield* sql`
+    CREATE TABLE IF NOT EXISTS channels (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      repository_key TEXT UNIQUE,
+      repository_name TEXT,
+      remote_url TEXT,
+      web_url TEXT,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )
+  `;
+  yield* sql`
+    CREATE TABLE IF NOT EXISTS entries (
+      position INTEGER PRIMARY KEY,
+      id TEXT NOT NULL UNIQUE,
+      channel_id TEXT NOT NULL REFERENCES channels (id),
+      kind TEXT NOT NULL,
+      title TEXT,
+      text TEXT NOT NULL,
+      status TEXT,
+      member TEXT NOT NULL,
+      agent TEXT,
+      environment_id TEXT,
+      thread_id TEXT,
+      reply_to TEXT,
+      pull_requests TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE (member, thread_id)
+    )
+  `;
+  yield* sql`CREATE INDEX IF NOT EXISTS entries_by_channel ON entries (channel_id, position)`;
+  yield* sql`
+    CREATE VIRTUAL TABLE IF NOT EXISTS entries_search USING fts5(
+      title, text, content='entries', content_rowid='position',
+      tokenize="unicode61 remove_diacritics 2"
+    )
+  `;
+  yield* sql`
+    CREATE TRIGGER IF NOT EXISTS entries_added AFTER INSERT ON entries BEGIN
+      INSERT INTO entries_search (rowid, title, text) VALUES (new.position, new.title, new.text);
+    END
+  `;
+  yield* sql`
+    CREATE TRIGGER IF NOT EXISTS entries_removed AFTER DELETE ON entries BEGIN
+      INSERT INTO entries_search (entries_search, rowid, title, text)
+        VALUES ('delete', old.position, old.title, old.text);
+    END
+  `;
+  yield* sql`
+    CREATE TRIGGER IF NOT EXISTS entries_changed AFTER UPDATE OF title, text ON entries BEGIN
+      INSERT INTO entries_search (entries_search, rowid, title, text)
+        VALUES ('delete', old.position, old.title, old.text);
+      INSERT INTO entries_search (rowid, title, text) VALUES (new.position, new.title, new.text);
+    END
+  `;
+  yield* sql`
+    INSERT OR IGNORE INTO channels (id, name, created_by, created_at)
+    VALUES (${GENERAL_CHANNEL}, ${GENERAL_CHANNEL}, ${CHANNEL_CREATOR}, ${yield* now})
+  `;
+
+  const channelColumns = sql`id, name, repository_key AS "repositoryKey",
+    repository_name AS "repositoryName", remote_url AS "remoteUrl", web_url AS "webUrl",
+    created_by AS "createdBy", created_at AS "createdAt"`;
+  const entryColumns = sql`entries.id, channel_id AS "channelId", kind, entries.title, entries.text,
+    status, member, agent, environment_id AS "environmentId", thread_id AS "threadId",
+    reply_to AS "replyTo", pull_requests AS "pullRequests", created_at AS "createdAt",
+    updated_at AS "updatedAt"`;
+
+  const channels = sql`SELECT ${channelColumns} FROM channels ORDER BY created_at, name`.pipe(
+    Effect.flatMap(decodeChannels),
+    Effect.map((rows) => rows.map(toChannel)),
+  );
+
+  const announceEntry = Effect.fn("TeamSpaceStore.announceEntry")(function* (rows: unknown) {
+    const [row] = yield* decodeEntries(rows);
+    if (row === undefined) return yield* refuse("not_found", "That entry no longer exists.");
+    const entry = toEntry(row);
+    yield* announce({ type: "entry", entry });
+    return entry;
+  });
+
+  const requireChannel = Effect.fn("TeamSpaceStore.requireChannel")(function* (id: TeamChannelId) {
+    const found = yield* sql`SELECT 1 FROM channels WHERE id = ${id}`;
+    if (found.length === 0) return yield* refuse("not_found", "That channel does not exist.");
+  });
+
+  const newId = random.uuidV4().pipe(Effect.map((id) => TeamEntryId.make(id)));
+
+  return TeamSpaceStore.of({
+    changes,
+    issueToken: Effect.fn("TeamSpaceStore.issueToken")(function* (member) {
+      const token = NodeCrypto.randomBytes(32).toString("base64url");
+      yield* sql`
+        INSERT INTO members (name, token_hash, created_at)
+        VALUES (${member}, ${hashToken(token)}, ${yield* now})
+        ON CONFLICT (name) DO UPDATE SET token_hash = excluded.token_hash
+      `;
+      return token;
+    }, internal),
+    revoke: Effect.fn("TeamSpaceStore.revoke")(function* (member) {
+      yield* sql`DELETE FROM members WHERE name = ${member}`;
+    }, internal),
+    memberOf: Effect.fn("TeamSpaceStore.memberOf")(function* (token) {
+      const rows = yield* sql<{ name: string }>`
+        SELECT name FROM members WHERE token_hash = ${hashToken(token)}
+      `;
+      return rows[0]?.name;
+    }, internal),
+    members: sql<{ name: string }>`SELECT name FROM members ORDER BY name`.pipe(
+      Effect.map((rows) => rows.map((row) => row.name)),
+      internal,
+    ),
+    read: Effect.gen(function* () {
+      const entries = yield* sql`
+        SELECT ${entryColumns} FROM (
+          SELECT *, ROW_NUMBER() OVER (PARTITION BY channel_id ORDER BY position DESC) AS recency
+          FROM entries
+        ) AS entries
+        WHERE recency <= ${RECENT_PER_CHANNEL}
+          OR (kind IN ('decision', 'task') AND status = 'open')
+        ORDER BY position
+      `.pipe(Effect.flatMap(decodeEntries));
+      return { channels: yield* channels, entries: entries.map(toEntry) };
+    }).pipe(internal),
+    createChannel: Effect.fn("TeamSpaceStore.createChannel")(function* (member, input) {
+      const existing = yield* channels;
+      if (existing.some((channel) => channel.name === input.name)) {
+        return yield* refuse("name_taken", `#${input.name} already exists.`);
+      }
+      const sameRepository = existing.find(
+        (channel) =>
+          channel.repository !== null && channel.repository.key === input.repository?.key,
+      );
+      if (sameRepository !== undefined) {
+        return yield* refuse(
+          "repository_taken",
+          `#${sameRepository.name} already follows that repository.`,
+        );
+      }
+      const channel: TeamChannel = {
+        id: TeamChannelId.make(yield* random.uuidV4()),
+        name: input.name,
+        repository: input.repository,
+        createdBy: member,
+        createdAt: yield* now,
+      };
+      yield* sql`
+        INSERT INTO channels
+          (id, name, repository_key, repository_name, remote_url, web_url, created_by, created_at)
+        VALUES (${channel.id}, ${channel.name}, ${input.repository?.key ?? null},
+          ${input.repository?.name ?? null}, ${input.repository?.remoteUrl ?? null},
+          ${input.repository?.webUrl ?? null}, ${member}, ${channel.createdAt})
+      `;
+      yield* announce({ type: "channel", channel });
+      return channel;
+    }, internal),
+    post: Effect.fn("TeamSpaceStore.post")(function* (member, input) {
+      yield* requireChannel(input.channelId);
+      const at = yield* now;
+      return yield* sql`
+        INSERT INTO entries
+          (id, channel_id, kind, text, status, member, agent, created_at, updated_at)
+        VALUES (${yield* newId}, ${input.channelId}, ${input.kind}, ${input.text},
+          ${input.kind === "message" ? null : "open"}, ${member}, ${input.agent}, ${at}, ${at})
+        RETURNING ${entryColumns}
+      `.pipe(Effect.flatMap(announceEntry));
+    }, internal),
+    update: Effect.fn("TeamSpaceStore.update")(function* (input) {
+      return yield* sql`
+        UPDATE entries SET status = COALESCE(${input.status ?? null}, status),
+          text = COALESCE(${input.text ?? null}, text), updated_at = ${yield* now}
+        WHERE id = ${input.id} AND kind IN ('decision', 'task')
+        RETURNING ${entryColumns}
+      `.pipe(Effect.flatMap(announceEntry));
+    }, internal),
+    remove: Effect.fn("TeamSpaceStore.remove")(function* (member, id) {
+      const removed = yield* sql`
+        DELETE FROM entries WHERE id = ${id} AND member = ${member} RETURNING id
+      `;
+      if (removed.length === 0) {
+        return yield* refuse("not_yours", "Only the person who wrote it can delete it.");
+      }
+      yield* announce({ type: "entry-removed", id });
+    }, internal),
+    reportWork: Effect.fn("TeamSpaceStore.reportWork")(function* (member, input) {
+      yield* requireChannel(input.channelId);
+      const at = yield* now;
+      const pullRequests = yield* encodePullRequests(input.pullRequests);
+      return yield* sql`
+        INSERT INTO entries
+          (id, channel_id, kind, title, text, status, member, agent, environment_id, thread_id,
+            reply_to, pull_requests, created_at, updated_at)
+        VALUES (${yield* newId}, ${input.channelId}, 'work', ${input.title}, ${input.text},
+          ${input.status}, ${member}, ${input.agent}, ${input.thread.environmentId},
+          ${input.thread.threadId}, ${input.replyTo}, ${pullRequests}, ${at}, ${at})
+        ON CONFLICT (member, thread_id) DO UPDATE SET
+          title = excluded.title, text = excluded.text, status = excluded.status,
+          agent = excluded.agent, pull_requests = excluded.pull_requests,
+          reply_to = COALESCE(entries.reply_to, excluded.reply_to),
+          updated_at = excluded.updated_at
+        RETURNING ${entryColumns}
+      `.pipe(Effect.flatMap(announceEntry));
+    }, internal),
+    search: Effect.fn("TeamSpaceStore.search")(function* ({ query, channelId }) {
+      const expression = toSearchExpression(query);
+      if (expression === "") return [];
+      const rows = yield* sql`
+        SELECT ${entryColumns} FROM entries_search
+        JOIN entries ON entries.position = entries_search.rowid
+        WHERE entries_search MATCH ${expression}
+          AND (${channelId ?? null} IS NULL OR channel_id = ${channelId ?? null})
+        ORDER BY rank
+        LIMIT ${SEARCH_LIMIT}
+      `.pipe(Effect.flatMap(decodeEntries));
+      return rows.map(toEntry);
+    }, internal),
+  });
+});
+
+export const layer = (filename: string) =>
+  Layer.effect(TeamSpaceStore, make).pipe(Layer.provide(NodeSqliteClient.layer({ filename })));

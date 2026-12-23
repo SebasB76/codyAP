@@ -59,6 +59,9 @@ export type T3McpToolSummaryAction =
   | "theme-set"
   | "widget-set"
   | "widget-list"
+  | "team-read"
+  | "team-write"
+  | "team-update"
   | "widget-delete"
   | "mcp-server-list"
   | "mcp-server-update"
@@ -458,6 +461,9 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Delete", "Deleting", "Deleted", "a Home Screen widget"],
     "widget-delete",
   ),
+  t3_team_read: tool(["Read", "Reading", "Read", "the team space"], "team-read"),
+  t3_team_write: tool(["Save", "Saving", "Saved", "a team note"], "team-write"),
+  t3_team_update: tool(["Update", "Updating", "Updated", "a team note"], "team-update"),
   t3_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   t3_mcp_server_update: tool(
     ["Set up", "Setting up", "Set up", "an MCP server"],
