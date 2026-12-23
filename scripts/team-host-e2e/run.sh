@@ -36,6 +36,15 @@ bind_from() {
 }
 wait_for() { for _ in $(seq 60); do [ "$(status "$1" /.well-known/t3/environment)" = 200 ] && return; sleep 1; done; fail "$1 never answered"; }
 
+space_invite() { inside cat "/etc/t3code-team/space/$1.json"; }
+space_answers() {
+  inside curl --silent --max-time 5 http://127.0.0.1:699/team-space \
+    --header "authorization: Bearer $1" --header 'content-type: application/ndjson' \
+    --data '{"_tag":"Request","id":"1","tag":"search","payload":{"query":"general"},"headers":[]}'
+}
+invite_token() { python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])'; }
+joined() { browse "$1" /.well-known/t3/environment | python3 -c 'import json,sys; print(json.load(sys.stdin)["capabilities"].get("teamSpace"))'; }
+
 until inside systemctl is-active --quiet caddy; do sleep 1; done
 
 inside sh -c 'cp -r /release /opt/t3code && chmod -R go-w /opt/t3code && chown -R 1000 /opt/t3code'
@@ -57,6 +66,15 @@ same "an invite works once" "$(sign_in ana.team.localhost "$ana" none)" 401
 same "ana reads ana's projects" "$(threads ana.team.localhost ana)" 200
 inside sed -i 's/ana\.team/beto.team/' /root/ana
 same "ana's session does not open beto's server" "$(threads beto.team.localhost ana)" 401
+
+same "ana's server joins the team space" "$(joined ana.team.localhost)" True
+same "beto's server joins the team space" "$(joined beto.team.localhost)" True
+beto_space=$(space_invite beto | invite_token)
+[[ $(space_answers "$beto_space") == *'"entries"'* ]] && pass "the team space answers a member" || fail "the team space answers a member"
+[[ $(space_answers wrong) == *unauthorized* ]] && pass "the team space refuses a stranger" || fail "the team space refuses a stranger"
+refused "beto cannot read ana's team space invite" as beto cat /etc/t3code-team/space/ana.json
+refused "beto cannot read the team space's files" as beto ls /var/lib/t3code-team-space
+refused "beto cannot take the team space's port" bind_from beto 699
 
 as ana bash -c 'mkdir -p ~/.claude ~/.codex; echo secret > ~/.claude/.credentials.json; echo secret > ~/.codex/auth.json; chmod 644 ~/.claude/.credentials.json'
 refused "beto cannot reach Caddy's configuration" as beto curl --silent --max-time 5 http://localhost:2019/config/
@@ -88,6 +106,7 @@ team remove beto
 refused "a removed member cannot log in to the machine" inside su - beto -c true
 refused "a removed member has nothing running" inside pgrep -u beto
 refused "a removed member's address is closed" browse beto.team.localhost /.well-known/t3/environment --fail
+[[ $(space_answers "$beto_space") == *unauthorized* ]] && pass "a removed member cannot open the team space" || fail "a removed member cannot open the team space"
 same "ana keeps working" "$(label ana.team.localhost)" ana
 restored=$(team add beto)
 beto=$(echo "$restored" | token)
@@ -98,4 +117,8 @@ docker restart "$box" >/dev/null
 wait_for ana.team.localhost
 wait_for beto.team.localhost
 same "ana stays signed in after a reboot" "$(inside sed -i 's/beto\.team/ana.team/' /root/ana; threads ana.team.localhost ana)" 200
+[[ $(space_answers "$(space_invite ana | invite_token)") == *'"entries"'* ]] && pass "the team space is back after a reboot" || fail "the team space is back after a reboot"
+team init team.localhost >/dev/null
+wait_for ana.team.localhost
+same "running init again keeps ana in the team space" "$(joined ana.team.localhost)" True
 echo "all checks passed"
