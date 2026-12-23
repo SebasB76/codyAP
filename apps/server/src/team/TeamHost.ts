@@ -3,8 +3,10 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
@@ -15,13 +17,17 @@ import * as ProcessRunner from "../processRunner.ts";
 const TEAM_FILE = "/etc/t3code-team/team.json";
 const CADDY_FILE = "/etc/caddy/Caddyfile";
 const CADDY_ROUTES_DIR = "/etc/caddy/t3code-team";
+const CADDY_DROP_IN_DIR = "/etc/systemd/system/caddy.service.d";
+const CADDY_ADMIN_OPTION = "admin unix//run/caddy/admin.sock";
+const CADDY_DEFAULT_ADMIN_URL = "http://127.0.0.1:2019/config/";
+const UNPRIVILEGED_PORT_FILE = "/proc/sys/net/ipv4/ip_unprivileged_port_start";
 const MEMBER_GROUP = "t3code-team";
 const MEMBER_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-const FIRST_PORT = 23801;
-const LAST_PORT = 23999;
+const FIRST_PORT = 700;
+const LAST_PORT = 898;
 
 export const TeamMemberName = Schema.String.check(
-  Schema.isPattern(/^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$/),
+  Schema.isPattern(/^(?!(?:admin|sudo|wheel)$)[a-z]([a-z0-9-]{0,29}[a-z0-9])?$/),
 );
 export const TeamDomain = Schema.String.check(
   Schema.isPattern(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/),
@@ -89,6 +95,33 @@ class TeamAccountTakenError extends Schema.TaggedError<TeamAccountTakenError>()(
   }
 }
 
+class TeamProgramWritableError extends Schema.TaggedError<TeamProgramWritableError>()(
+  "TeamProgramWritableError",
+  { path: Schema.String },
+) {
+  override get message(): string {
+    return `Someone other than root can change ${this.path}, and root runs it for every member. Give t3's folder to root with \`chown -R root:root\` and \`chmod -R go-w\`, then run this again.`;
+  }
+}
+
+class TeamCaddyAdminOpenError extends Schema.TaggedError<TeamCaddyAdminOpenError>()(
+  "TeamCaddyAdminOpenError",
+  {},
+) {
+  override get message(): string {
+    return `Caddy still accepts configuration on ${CADDY_DEFAULT_ADMIN_URL}, so any member could take over another member's address. Set \`${CADDY_ADMIN_OPTION}\` in the global options of ${CADDY_FILE}, then run this again.`;
+  }
+}
+
+class TeamPortsUnprotectedError extends Schema.TaggedError<TeamPortsUnprotectedError>()(
+  "TeamPortsUnprotectedError",
+  {},
+) {
+  override get message(): string {
+    return "This machine lets every account open ports below 1024, so a member could take another member's port. Set the sysctl net.ipv4.ip_unprivileged_port_start to 1024, then run this again.";
+  }
+}
+
 class TeamPortsExhaustedError extends Schema.TaggedError<TeamPortsExhaustedError>()(
   "TeamPortsExhaustedError",
   {},
@@ -103,7 +136,7 @@ class TeamServerSilentError extends Schema.TaggedError<TeamServerSilentError>()(
   { member: Schema.String, cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return `The server of ${this.member} did not answer. See \`journalctl -u ${memberUnit(this.member)}\`, then run \`t3 team remove ${this.member}\` and add them again.`;
+    return `The server of ${this.member} did not answer. See \`journalctl -u ${memberUnit(this.member)}\`, then add them again.`;
   }
 }
 
@@ -126,6 +159,9 @@ export const TeamHostError = Schema.Union([
   TeamMemberExistsError,
   TeamMemberMissingError,
   TeamAccountTakenError,
+  TeamProgramWritableError,
+  TeamCaddyAdminOpenError,
+  TeamPortsUnprotectedError,
   TeamPortsExhaustedError,
   TeamServerSilentError,
   TeamStepError,
@@ -136,6 +172,7 @@ export interface TeamInvite {
   readonly name: string;
   readonly pairUrl: string;
   readonly expiresAt: string;
+  readonly restored: boolean;
 }
 
 export interface TeamMemberStatus {
@@ -148,7 +185,9 @@ export interface TeamMemberStatus {
 export class TeamHost extends Context.Service<
   TeamHost,
   {
-    readonly init: (domain: string) => Effect.Effect<void, TeamHostError>;
+    readonly init: (
+      domain: string,
+    ) => Effect.Effect<{ readonly gitHubReady: boolean }, TeamHostError>;
     readonly add: (name: string) => Effect.Effect<TeamInvite, TeamHostError>;
     readonly invite: (name: string) => Effect.Effect<TeamInvite, TeamHostError>;
     readonly remove: (name: string) => Effect.Effect<void, TeamHostError>;
@@ -181,6 +220,7 @@ const renderMemberUnit = (member: TeamMember, program: ReadonlyArray<string>) =>
     `ExecStart=${[...program, "serve"].map(quoteSystemdWord).join(" ")}`,
     "StandardOutput=null",
     "KillMode=mixed",
+    "TimeoutStopSec=20",
     "OOMPolicy=continue",
     "Restart=always",
     "RestartSec=5",
@@ -214,8 +254,30 @@ const renderCaddyRoute = (team: TeamFile, member: TeamMember) =>
     "\n",
   );
 
+const renderCaddyDropIn = [
+  "[Service]",
+  "RuntimeDirectory=caddy",
+  "RuntimeDirectoryMode=0700",
+  "",
+].join("\n");
+
+const withTeamCaddyOptions = (caddyfile: string) => {
+  const importLine = `import ${CADDY_ROUTES_DIR}/*.caddy`;
+  const lines = caddyfile.trimEnd().split("\n");
+  const first = lines.findIndex((line) => line.trim() !== "" && !line.trim().startsWith("#"));
+  const hasOptions = lines[first]?.trim() === "{";
+  const options = hasOptions ? lines.slice(first + 1, lines.indexOf("}", first)) : [];
+  if (!options.some((line) => /^\s*admin\s/.test(line))) {
+    if (hasOptions) lines.splice(first + 1, 0, `\t${CADDY_ADMIN_OPTION}`);
+    else lines.unshift("{", `\t${CADDY_ADMIN_OPTION}`, "}", "");
+  }
+  if (!lines.some((line) => line.trim() === importLine)) lines.push("", importLine);
+  return `${lines.join("\n")}\n`;
+};
+
 const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
   const runner = yield* ProcessRunner.ProcessRunner;
   const net = yield* NetService.NetService;
   const http = yield* HttpClient.HttpClient;
@@ -255,6 +317,54 @@ const make = Effect.gen(function* () {
     return result.stdout;
   });
 
+  const attemptRun = (step: string, command: string, args: ReadonlyArray<string>) =>
+    attempt(step, runner.run({ command, args, cwd: "/", timeout: "60 seconds" })).pipe(
+      Effect.map((result) => result.code === 0),
+    );
+
+  const requireTrustedProgram = Effect.fn("TeamHost.requireTrustedProgram")(function* () {
+    const folders = [...new Set((yield* program).map((file) => path.dirname(file)))];
+    const parents = new Set<string>(["/"]);
+    for (const folder of folders) {
+      for (let parent = path.dirname(folder); parent !== "/"; parent = path.dirname(parent)) {
+        parents.add(parent);
+      }
+    }
+    const writable = ["(", "!", "-uid", "0", "-o", "-perm", "/002"];
+    writable.push("-o", "(", "-perm", "/020", "-gid", "+999", ")", ")");
+    const search = (roots: ReadonlyArray<string>, depth: ReadonlyArray<string>) =>
+      run("check who can change t3", "find", [
+        ...roots,
+        ...depth,
+        "!",
+        "-type",
+        "l",
+        ...writable,
+        "-print",
+        "-quit",
+      ]);
+    const found =
+      (yield* search([...parents], ["-maxdepth", "0"])).trim() ||
+      (yield* search(folders, [])).trim();
+    if (found !== "") return yield* new TeamProgramWritableError({ path: found });
+  });
+
+  const requireProtectedPorts = Effect.fn("TeamHost.requireProtectedPorts")(function* () {
+    const start = yield* attempt(
+      "read the protected port range",
+      fs.readFileString(UNPRIVILEGED_PORT_FILE),
+    );
+    if (Number(start.trim()) <= LAST_PORT) return yield* new TeamPortsUnprotectedError({});
+  });
+
+  const requireClosedCaddyAdmin = http.get(CADDY_DEFAULT_ADMIN_URL).pipe(
+    Effect.timeout("5 seconds"),
+    Effect.exit,
+    Effect.flatMap((exit) =>
+      Exit.isSuccess(exit) ? Effect.fail(new TeamCaddyAdminOpenError({})) : Effect.void,
+    ),
+  );
+
   const readTeam = Effect.fn("TeamHost.readTeam")(function* () {
     if (!(yield* attempt("read the team file", fs.exists(TEAM_FILE)))) return undefined;
     return yield* attempt(
@@ -286,7 +396,7 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const publishRoutes = Effect.fn("TeamHost.publishRoutes")(function* (team: TeamFile) {
+  const writeRoutes = Effect.fn("TeamHost.writeRoutes")(function* (team: TeamFile) {
     yield* attempt(
       "write the Caddy routes",
       fs
@@ -302,6 +412,10 @@ const make = Effect.gen(function* () {
           ),
         ),
     );
+  });
+
+  const publishRoutes = Effect.fn("TeamHost.publishRoutes")(function* (team: TeamFile) {
+    yield* writeRoutes(team);
     yield* run("reload Caddy", "systemctl", ["reload-or-restart", "caddy"]);
   });
 
@@ -312,23 +426,39 @@ const make = Effect.gen(function* () {
     ).pipe(Effect.map((result) => result.code === 0));
 
   const ensureAccount = Effect.fn("TeamHost.ensureAccount")(function* (name: string) {
-    if (yield* accountExists(name)) {
+    const restored = yield* accountExists(name);
+    if (restored) {
       const groups = yield* run("read the account's groups", "id", ["-nG", name]);
       if (!groups.trim().split(/\s+/).includes(MEMBER_GROUP)) {
         return yield* new TeamAccountTakenError({ member: name });
       }
-      return;
+      yield* run("open the Linux account", "usermod", ["--expiredate", "", name]);
+    } else {
+      yield* run("create the team group", "groupadd", ["--force", MEMBER_GROUP]);
+      yield* run("create the Linux account", "useradd", [
+        "--create-home",
+        "--shell",
+        "/bin/bash",
+        "--groups",
+        MEMBER_GROUP,
+        name,
+      ]);
     }
-    yield* run("create the team group", "groupadd", ["--force", MEMBER_GROUP]);
-    yield* run("create the Linux account", "useradd", [
-      "--create-home",
-      "--shell",
-      "/bin/bash",
-      "--groups",
-      MEMBER_GROUP,
-      name,
-    ]);
     yield* run("close the home folder to others", "chmod", ["700", yield* memberHome(name)]);
+    return restored;
+  });
+
+  const closeAccount = Effect.fn("TeamHost.closeAccount")(function* (name: string) {
+    yield* run("close the Linux account", "usermod", ["--expiredate", "1", name]);
+    yield* attemptRun("end the member's sessions", "loginctl", ["disable-linger", name]);
+    yield* attemptRun("end the member's sessions", "loginctl", ["terminate-user", name]);
+    yield* attemptRun("end the member's processes", "pkill", ["-KILL", "-u", name]).pipe(
+      Effect.repeat({
+        schedule: Schedule.spaced("200 millis"),
+        while: (found) => found,
+        times: 20,
+      }),
+    );
   });
 
   const memberHome = Effect.fn("TeamHost.memberHome")(function* (name: string) {
@@ -389,55 +519,108 @@ const make = Effect.gen(function* () {
       "--json",
     ]);
     const link = yield* attempt("read the invite", decodePairingLink(output));
-    return { name, ...link } satisfies TeamInvite;
+    return { name, restored: false, ...link } satisfies TeamInvite;
   });
+
+  const answers = (command: string, args: ReadonlyArray<string>, expected: string) =>
+    runner.run({ command, args, cwd: "/", timeout: "10 seconds", env: { PATH: MEMBER_PATH } }).pipe(
+      Effect.map((result) => result.code === 0 && result.stdout.includes(expected)),
+      Effect.orElseSucceed(() => false),
+    );
+
+  const gitHubReady = Effect.all([
+    answers("git", ["--version"], "git version"),
+    answers("gh", ["auth", "status", "--help"], "--json"),
+  ]).pipe(Effect.map((ready) => ready.every(Boolean)));
 
   const init = Effect.fn("TeamHost.init")(function* (domain: string) {
     yield* requireRoot;
     if (!(yield* attempt("read the Caddyfile", fs.exists(CADDY_FILE)))) {
       return yield* new TeamCaddyMissingError({});
     }
+    yield* requireTrustedProgram();
+    yield* requireProtectedPorts();
     const team = { domain, members: (yield* readTeam())?.members ?? [] };
     yield* saveTeam(team);
-    const importLine = `import ${CADDY_ROUTES_DIR}/*.caddy`;
-    const caddyfile = yield* attempt("read the Caddyfile", fs.readFileString(CADDY_FILE));
-    if (!caddyfile.split("\n").some((line) => line.trim() === importLine)) {
-      yield* attempt(
-        "write the Caddyfile",
-        fs.writeFileString(CADDY_FILE, `${caddyfile.trimEnd()}\n\n${importLine}\n`),
-      );
-    }
-    yield* publishRoutes(team);
+    yield* writeRoutes(team);
+    yield* attempt(
+      "write the Caddyfile",
+      fs.makeDirectory(CADDY_DROP_IN_DIR, { recursive: true }).pipe(
+        Effect.andThen(
+          fs.writeFileString(`${CADDY_DROP_IN_DIR}/t3code-team.conf`, renderCaddyDropIn),
+        ),
+        Effect.andThen(fs.readFileString(CADDY_FILE)),
+        Effect.flatMap((caddyfile) =>
+          fs.writeFileString(CADDY_FILE, withTeamCaddyOptions(caddyfile)),
+        ),
+      ),
+    );
+    yield* run("load the Caddy service", "systemctl", ["daemon-reload"]);
+    yield* run("restart Caddy", "systemctl", ["restart", "caddy"]);
+    yield* requireClosedCaddyAdmin;
+    return { gitHubReady: yield* gitHubReady };
   });
+
+  const deleteService = Effect.fn("TeamHost.deleteService")(function* (name: string) {
+    if (yield* attempt("find the service", fs.exists(systemdPath(memberUnit(name))))) {
+      yield* run("stop the service", "systemctl", [
+        "disable",
+        "--now",
+        memberSocket(name),
+        memberUnit(name),
+      ]);
+    }
+    yield* attempt(
+      "delete the service",
+      Effect.all([
+        fs.remove(systemdPath(memberUnit(name)), { force: true }),
+        fs.remove(systemdPath(memberSocket(name)), { force: true }),
+      ]),
+    );
+    yield* run("unload the service", "systemctl", ["daemon-reload"]);
+  });
+
+  const deleteRoute = (name: string) =>
+    attempt("delete the Caddy route", fs.remove(memberRoutePath(name), { force: true }));
 
   const add = Effect.fn("TeamHost.add")(function* (name: string) {
     const team = yield* requireTeam();
     if (team.members.some((member) => member.name === name)) {
       return yield* new TeamMemberExistsError({ member: name });
     }
-    yield* ensureAccount(name);
+    yield* requireTrustedProgram();
+    yield* requireProtectedPorts();
+    yield* requireClosedCaddyAdmin;
+    const restored = yield* ensureAccount(name);
     yield* runAsMember("name the member's environment", name, ["environment", "name", name]);
     const member = { name, port: yield* pickPort(team) };
     const next = { ...team, members: [...team.members, member] };
     const unit = renderMemberUnit(member, yield* program);
-    yield* attempt(
-      "write the service",
-      Effect.all([
-        fs.writeFileString(systemdPath(memberUnit(name)), unit),
-        fs.writeFileString(systemdPath(memberSocket(name)), renderMemberSocket(member)),
-      ]),
+    return yield* Effect.gen(function* () {
+      yield* attempt(
+        "write the service",
+        Effect.all([
+          fs.writeFileString(systemdPath(memberUnit(name)), unit),
+          fs.writeFileString(systemdPath(memberSocket(name)), renderMemberSocket(member)),
+        ]),
+      );
+      yield* run("load the service", "systemctl", ["daemon-reload"]);
+      yield* run("start the service", "systemctl", [
+        "enable",
+        "--now",
+        memberSocket(name),
+        memberUnit(name),
+      ]);
+      yield* awaitServer(member);
+      yield* publishRoutes(next);
+      const link = yield* createInvite(next, name);
+      yield* saveTeam(next);
+      return { ...link, restored };
+    }).pipe(
+      Effect.onError(() =>
+        Effect.all([deleteRoute(name), deleteService(name)], { mode: "result" }),
+      ),
     );
-    yield* saveTeam(next);
-    yield* run("load the service", "systemctl", ["daemon-reload"]);
-    yield* run("start the service", "systemctl", [
-      "enable",
-      "--now",
-      memberSocket(name),
-      memberUnit(name),
-    ]);
-    yield* awaitServer(member);
-    yield* publishRoutes(next);
-    return yield* createInvite(next, name);
   });
 
   const invite = Effect.fn("TeamHost.invite")(function* (name: string) {
@@ -447,23 +630,11 @@ const make = Effect.gen(function* () {
   const remove = Effect.fn("TeamHost.remove")(function* (name: string) {
     const team = yield* requireMember(name);
     const next = { ...team, members: team.members.filter((member) => member.name !== name) };
-    yield* run("stop the service", "systemctl", [
-      "disable",
-      "--now",
-      memberSocket(name),
-      memberUnit(name),
-    ]);
-    yield* attempt(
-      "delete the service",
-      Effect.all([
-        fs.remove(systemdPath(memberUnit(name)), { force: true }),
-        fs.remove(systemdPath(memberSocket(name)), { force: true }),
-      ]),
-    );
-    yield* run("unload the service", "systemctl", ["daemon-reload"]);
-    yield* attempt("delete the Caddy route", fs.remove(memberRoutePath(name), { force: true }));
-    yield* saveTeam(next);
+    yield* deleteRoute(name);
     yield* publishRoutes(next);
+    yield* deleteService(name);
+    yield* closeAccount(name);
+    yield* saveTeam(next);
   });
 
   const list = Effect.gen(function* () {

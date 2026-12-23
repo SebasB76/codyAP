@@ -8,7 +8,8 @@ box=t3code-team-e2e
 docker build --quiet --tag "$box" "$here" >/dev/null
 docker rm --force "$box" >/dev/null 2>&1 || true
 docker run --detach --name "$box" --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp \
-  --publish 127.0.0.1:8480:443 --volume "$release:/opt/t3code:ro" "$box" >/dev/null
+  --sysctl net.ipv4.ip_unprivileged_port_start=1024 \
+  --publish 127.0.0.1:8480:443 --volume "$release:/release:ro" "$box" >/dev/null
 [ "${KEEP:-}" = 1 ] || trap 'docker rm --force "$box" >/dev/null' EXIT
 
 inside() { docker exec "$box" "$@"; }
@@ -37,8 +38,12 @@ wait_for() { for _ in $(seq 60); do [ "$(status "$1" /.well-known/t3/environment
 
 until inside systemctl is-active --quiet caddy; do sleep 1; done
 
+inside sh -c 'cp -r /release /opt/t3code && chmod -R go-w /opt/t3code && chown -R 1000 /opt/t3code'
+refused "a t3 that a member could change is not used" team init team.localhost
+inside chown -R root:root /opt/t3code
 refused "a member name that is not a safe account name is rejected" team add 'Ana;id'
-team init team.localhost
+init=$(team init team.localhost)
+[[ $init != *"cannot connect GitHub"* ]] && pass "init finds Git and GitHub CLI" || fail "$init"
 refused "an existing system account is not taken over" team add www-data
 ana=$(team add ana | token)
 beto=$(team add beto | token)
@@ -54,23 +59,39 @@ inside sed -i 's/ana\.team/beto.team/' /root/ana
 same "ana's session does not open beto's server" "$(threads beto.team.localhost ana)" 401
 
 as ana bash -c 'mkdir -p ~/.claude ~/.codex; echo secret > ~/.claude/.credentials.json; echo secret > ~/.codex/auth.json; chmod 644 ~/.claude/.credentials.json'
+refused "beto cannot reach Caddy's configuration" as beto curl --silent --max-time 5 http://localhost:2019/config/
+refused "beto cannot reach Caddy's configuration socket" as beto curl --silent --max-time 5 --unix-socket /run/caddy/admin.sock http://caddy/config/
 refused "beto cannot read ana's Claude sign-in" as beto cat /home/ana/.claude/.credentials.json
 refused "beto cannot read ana's Codex sign-in" as beto cat /home/ana/.codex/auth.json
 refused "beto cannot read ana's threads" as beto ls /home/ana/.t3
 refused "beto cannot use sudo or the team command" as beto /opt/t3code/t3 team list
 
 ana_port=$(inside python3 -c 'import json; print(json.load(open("/etc/t3code-team/team.json"))["members"][0]["port"])')
-inside systemctl stop t3code-member-ana.service
+inside systemctl stop t3code-member-ana.socket t3code-member-ana.service
+refused "beto cannot take ana's port while systemd is not holding it" bind_from beto "$ana_port"
+inside systemctl start t3code-member-ana.socket
 refused "beto cannot take over ana's port while ana's server is down" bind_from beto "$ana_port"
 wait_for ana.team.localhost
 pass "opening ana's address starts ana's server again"
 bind_from beto 3000 && pass "beto can open other ports"
 
-team list
+inside sh -c 'cp /etc/caddy/Caddyfile /root/Caddyfile; printf "dora.team.localhost {\n}\n" >> /etc/caddy/Caddyfile'
+refused "a name whose address is already taken is not added" team add dora
+inside cp /root/Caddyfile /etc/caddy/Caddyfile
+members=$(team list)
+echo "$members"
+[[ $members != *dora* ]] && pass "a failed add leaves no member" || fail "a failed add leaves no member"
+
+inside runuser -u beto -- sh -c 'setsid sleep 900 >/dev/null 2>&1 &'
+inside su - beto -c true
 team remove beto
+refused "a removed member cannot log in to the machine" inside su - beto -c true
+refused "a removed member has nothing running" inside pgrep -u beto
 refused "a removed member's address is closed" browse beto.team.localhost /.well-known/t3/environment --fail
 same "ana keeps working" "$(label ana.team.localhost)" ana
-beto=$(team add beto | token)
+restored=$(team add beto)
+beto=$(echo "$restored" | token)
+[[ $restored == *"brings back the account"* ]] && pass "adding a removed member says it restores the account" || fail "$restored"
 same "a member added again signs in" "$(sign_in beto.team.localhost "$beto" beto)" 200
 
 docker restart "$box" >/dev/null

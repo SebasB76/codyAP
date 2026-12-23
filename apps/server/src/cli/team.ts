@@ -35,20 +35,34 @@ const domainArgument = Argument.String("domain").pipe(
 
 const formatInvite = (invite: TeamHost.TeamInvite) =>
   [
+    ...(invite.restored
+      ? [
+          `This brings back the account ${invite.name} had here, with its files and sign-ins. For a different person, run \`t3 team remove ${invite.name}\` and \`userdel --remove ${invite.name}\` first.`,
+          "",
+        ]
+      : []),
     `Send this link to ${invite.name}. It works once and expires at ${invite.expiresAt}.`,
     "",
     invite.pairUrl,
     "",
-    "They sign in to their own Claude or Codex account in Settings > Providers.",
+    "It opens the Welcome page, where they connect their own Claude or Codex account and GitHub.",
   ].join("\n");
 
 const initCommand = Command.make("init", { domain: domainArgument }).pipe(
   Command.withDescription("Prepare this machine for a team, or change its domain."),
   Command.withHandler(({ domain }) =>
     runWithTeamHost((host) => host.init(domain)).pipe(
-      Effect.andThen(
+      Effect.flatMap(({ gitHubReady }) =>
         Console.log(
-          `Team ready at ${domain}. Point *.${domain} to this machine, then run \`t3 team add <name>\`.`,
+          [
+            `Team ready at ${domain}. Point *.${domain} to this machine, then run \`t3 team add <name>\`.`,
+            ...(gitHubReady
+              ? []
+              : [
+                  "",
+                  "Members cannot connect GitHub yet. Install git and GitHub CLI 2.81 or newer from https://cli.github.com.",
+                ]),
+          ].join("\n"),
         ),
       ),
     ),
@@ -81,7 +95,7 @@ const removeCommand = Command.make("remove", { name: nameArgument }).pipe(
     runWithTeamHost((host) => host.remove(name)).pipe(
       Effect.andThen(
         Console.log(
-          `Removed ${name}. Their home folder and sign-ins stay: \`t3 team add ${name}\` brings them back, \`userdel --remove ${name}\` deletes them.`,
+          `Removed ${name} and closed their Linux account. Their home folder and sign-ins stay: \`t3 team add ${name}\` brings them back, \`userdel --remove ${name}\` deletes them.`,
         ),
       ),
     ),
