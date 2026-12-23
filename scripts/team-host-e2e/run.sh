@@ -40,7 +40,7 @@ space_invite() { inside cat "/etc/t3code-team/space/$1.json"; }
 space_answers() {
   inside curl --silent --max-time 5 http://127.0.0.1:699/team-space \
     --header "authorization: Bearer $1" --header 'content-type: application/ndjson' \
-    --data '{"_tag":"Request","id":"1","tag":"search","payload":{"query":"general"},"headers":[]}'
+    --data-binary $'{"_tag":"Request","id":"1","tag":"search","payload":{"query":"general"},"headers":[]}\n'
 }
 invite_token() { python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])'; }
 joined() { browse "$1" /.well-known/t3/environment | python3 -c 'import json,sys; print(json.load(sys.stdin)["capabilities"].get("teamSpace"))'; }
