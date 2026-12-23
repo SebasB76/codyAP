@@ -1009,10 +1009,10 @@ export function toolRemovalCopy(
             environments: labels(cells.map((cell) => cell.environment)),
           }}`,
         ]
-      : [msg("Agents stop getting it from T3 Code.")]),
+      : [msg("Agents stop getting it from codyAP.")]),
     ...(kept.length > 0 ? [msg`It stays on: ${{ environments: labels(kept) }}`] : []),
     ...(cells.some((cell) => cell.config?.transport.type === "http")
-      ? [msg("T3 Code signs out unless another configuration uses this sign-in.")]
+      ? [msg("codyAP signs out unless another configuration uses this sign-in.")]
       : []),
   ];
 }
@@ -1419,7 +1419,7 @@ export const toolAgentWhere = ({ environments }: ToolAgent): string | Msg =>
 
 /** What the agents section explains: turning a copy off only where the page offers it. */
 export const toolAgentsCopy = (row: ToolRow, projectSelected: boolean): ReadonlyArray<string> => [
-  msg("These are in the agents' own configs, which T3 Code never changes."),
+  msg("These are in the agents' own configs, which codyAP never changes."),
   ...(row.cells.some(
     (cell) =>
       cell.config === undefined &&
