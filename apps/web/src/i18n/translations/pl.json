@@ -13398,6 +13398,16 @@
       }
     ]
   ],
+  "fe9f51a216ea2ae8": [["count", "plural", { "one": ["Odczytano przestrzeń zespołu ", ["count"], " raz"], "few": ["Odczytano przestrzeń zespołu ", ["count"], " razy"], "many": ["Odczytano przestrzeń zespołu ", ["count"], " razy"], "other": ["Odczytano przestrzeń zespołu ", ["count"], " raza"] }]],
+  "7d4934c31348f379": [
+    ["count", "plural", { "one": ["Próbowano odczytać przestrzeń zespołu ", ["count"], " raz"], "few": ["Próbowano odczytać przestrzeń zespołu ", ["count"], " razy"], "many": ["Próbowano odczytać przestrzeń zespołu ", ["count"], " razy"], "other": ["Próbowano odczytać przestrzeń zespołu ", ["count"], " raza"] }]
+  ],
+  "2686701d241c9bc5": [["count", "plural", { "one": ["Zapisano ", ["count"], " notatkę zespołu"], "few": ["Zapisano ", ["count"], " notatki zespołu"], "many": ["Zapisano ", ["count"], " notatek zespołu"], "other": ["Zapisano ", ["count"], " notatki zespołu"] }]],
+  "95c276f3aeffb79d": [["count", "plural", { "one": ["Próbowano zapisać ", ["count"], " notatkę zespołu"], "few": ["Próbowano zapisać ", ["count"], " notatki zespołu"], "many": ["Próbowano zapisać ", ["count"], " notatek zespołu"], "other": ["Próbowano zapisać ", ["count"], " notatki zespołu"] }]],
+  "c3302e6a33a6277c": [["count", "plural", { "one": ["Zaktualizowano ", ["count"], " notatkę zespołu"], "few": ["Zaktualizowano ", ["count"], " notatki zespołu"], "many": ["Zaktualizowano ", ["count"], " notatek zespołu"], "other": ["Zaktualizowano ", ["count"], " notatki zespołu"] }]],
+  "5a4ba574146b9a4a": [
+    ["count", "plural", { "one": ["Próbowano zaktualizować ", ["count"], " notatkę zespołu"], "few": ["Próbowano zaktualizować ", ["count"], " notatki zespołu"], "many": ["Próbowano zaktualizować ", ["count"], " notatek zespołu"], "other": ["Próbowano zaktualizować ", ["count"], " notatki zespołu"] }]
+  ],
   "08021c171417a26b": [
     ["count", "plural", { "few": ["Usunięto widżety ekranu początkowego ", ["count"], " razy"], "many": ["Usunięto widżety ekranu początkowego ", ["count"], " razy"], "one": ["Usunięto widżet ekranu początkowego ", ["count"], " raz"], "other": ["Usunięto widżety ekranu początkowego ", ["count"], " razy"] }]
   ],
@@ -13769,7 +13779,7 @@
   "9632dbc64e5b24b5": [["name"], " pod adresem ", ["address"], ", sparowano ", ["date"], "."],
   "e7fd8be9c0d74e48": [["count", "plural", { "one": "Druga sesja zachowa dostęp.", "few": ["Pozostałe ", ["count"], " sesje zachowają dostęp."], "many": ["Pozostałych ", ["count"], " sesji zachowa dostęp."], "other": ["Pozostałe ", ["count"], " sesji zachowa dostęp."] }]],
   "4abebb673c8083bb": "Ta sesja Twojego urządzenia się zakończy. Sesja, której teraz używasz, zostanie zachowana.",
-  "99b7764d4fd93957": "To zakończy też inne sesje tutaj, które T3 Code rozpoznaje jako tego klienta.",
+  "c21baf70c5620255": "To zakończy też inne sesje tutaj, które codyAP rozpoznaje jako tego klienta.",
   "95f9bfb16d2ac924": "Jeśli to inne urządzenie, jego pozostałe sesje tutaj też mogą się zakończyć.",
   "b68dc15c45b968f1": [["name"], " wymaga zatwierdzenia"],
   "902b5f6a61a1be0e": ["Urządzenia do zatwierdzenia: ", ["count"]],
@@ -13784,6 +13794,8 @@
   "13f1e50c1cee26df": "Teraz",
   "e4dd96709b8fccf9": "Może się połączyć",
   "eae1124565a84f49": ["Sparowano ", ["date"]],
+  "385272c63334dd84": ["Może nadal mieć dostęp do ", ["environments"], ". codyAP sprawdzi to dopiero po przywróceniu połączenia."],
+  "aa2e5e2f802a3d13": "codyAP nie może ustalić, czy to urządzenie, którego używasz. Aby je unieważnić, otwórz jedno z tych środowisk.",
   "1ae506180ae7a7da": "Używasz tego urządzenia, więc nie możesz go tutaj unieważnić.",
   "d95d19c4df945da6": "Wyglądają tak samo, ale mogą to być różne urządzenia.",
   "eac6d541ac41cebc": ["To urządzenie nie może unieważniać klientów w: ", ["environments"], "."],
@@ -13795,14 +13807,13 @@
   "46ba525042bcf602": ["Unieważnić ", ["name"], " w ", ["environment"], "?"],
   "146a671f11d4b6ad": ["Unieważnić ", ["name"], " w środowiskach (", ["count"], ")?"],
   "4daa733cecc2f30f": ["To wyloguje tego klienta z: ", ["environments"], ". Jeśli jest też na liście jako osobny klient, unieważnij również tamten wpis."],
-  "cb7c41ffec7c6814": ["Ewentualny dostęp do ", ["environments"], " pozostanie, ponieważ T3 Code nie może się tam teraz połączyć."],
+  "c4dbc3d4efd08f83": ["Ewentualny dostęp do ", ["environments"], " pozostanie, ponieważ codyAP nie może się tam teraz połączyć."],
   "a9c1a2d4dba9bd09": ["Nie udało się sprawdzić dostępu do ", ["environments"], ", więc się nie zmieni."],
   "ffcb5edff7f668ac": ["Zachowa dostęp do ", ["environments"], ", gdzie nie możesz unieważniać klientów."],
   "4060dde727a89567": [["environment"], ": brak odpowiedzi."],
   "62542601efda1082": [["environment"], ": nieoczekiwana odpowiedź."],
   "506dde8d68833380": "Nieznane",
   "5d2ca69ab7cf2c10": "Link parowania otwarty, została mniej niż minuta",
-  "bb79f70a0e4acec7": ["Może nadal mieć dostęp do ", ["environments"], ". T3 Code sprawdzi to dopiero po przywróceniu połączenia."],
   "e48527440345225c": "To środowisko nie wymaga już zatwierdzania, więc oczekujące urządzenie uzyska dostęp przy następnym połączeniu.",
   "d13c145e3c4c55a2": "Zatwierdzić je może tylko urządzenie, które może zarządzać dostępem do tego środowiska.",
   "00b07ccfc441a061": "Klienci",
@@ -13822,7 +13833,6 @@
   "6f67d1124faee517": ["Unieważnij w środowiskach (", ["count"], ")"],
   "923bdaf621ef007b": "urządzenia przeglądarki sesje dostęp unieważnij ostatnie połączenie wszędzie",
   "8d4eca3355d9ff35": ["Nie pokazano, ponieważ są offline: ", ["environments"]],
-  "92a87c41f8368428": "T3 Code nie może ustalić, czy to urządzenie, którego używasz. Aby je unieważnić, otwórz jedno z tych środowisk.",
   "24c2ed79ad9fe161": ["Unieważnić wszystkich innych klientów w ", ["environment"], "?"],
   "bd119eaca90fe559": ["Zostaną wylogowani: ", ["clients"], "."],
   "33a463528e3f883a": "Nieużyte linki parowania też przestaną działać."

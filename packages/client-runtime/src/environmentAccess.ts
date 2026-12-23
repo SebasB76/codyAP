@@ -352,7 +352,7 @@ export function revokeClientConsequence(
   }
   const otherDevice = proofKeyThumbprint !== undefined && deviceKey !== null;
   const scope = otherDevice
-    ? resolve(msg("This also ends any other sessions here that T3 Code recognizes as this client."))
+    ? resolve(msg("This also ends any other sessions here that codyAP recognizes as this client."))
     : session.method === "dpop-access-token"
       ? // An older host doesn't say which sessions share a device.
         resolve(msg("If it is another device, its other sessions here can end too."))
