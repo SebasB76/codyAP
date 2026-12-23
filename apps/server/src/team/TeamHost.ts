@@ -13,6 +13,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as ProcessRunner from "../processRunner.ts";
+import { TEAM_SPACE_FILE_VARIABLE } from "../teamSpace/teamSpaceFile.ts";
 
 const TEAM_FILE = "/etc/t3code-team/team.json";
 const CADDY_FILE = "/etc/caddy/Caddyfile";
@@ -23,6 +24,12 @@ const CADDY_DEFAULT_ADMIN_URL = "http://127.0.0.1:2019/config/";
 const UNPRIVILEGED_PORT_FILE = "/proc/sys/net/ipv4/ip_unprivileged_port_start";
 const MEMBER_GROUP = "t3code-team";
 const MEMBER_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+const SPACE_ACCOUNT = "t3code-space";
+const SPACE_UNIT = "t3code-team-space.service";
+const SPACE_DIR = "/var/lib/t3code-team-space";
+const SPACE_PORT = 699;
+const SPACE_URL = `http://127.0.0.1:${SPACE_PORT}`;
+const SPACE_INVITES_DIR = "/etc/t3code-team/space";
 const FIRST_PORT = 700;
 const LAST_PORT = 898;
 
@@ -200,6 +207,8 @@ const memberSocket = (name: string) => `t3code-member-${name}.socket`;
 const systemdPath = (unit: string) => `/etc/systemd/system/${unit}`;
 const memberHost = (team: TeamFile, name: string) => `${name}.${team.domain}`;
 
+const spaceInvitePath = (name: string) => `${SPACE_INVITES_DIR}/${name}.json`;
+
 const quoteSystemdWord = (word: string) =>
   `"${word.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("%", "%%").replaceAll("$", "$$$$")}"`;
 
@@ -217,6 +226,7 @@ const renderMemberUnit = (member: TeamMember, program: ReadonlyArray<string>) =>
     "WorkingDirectory=~",
     "Environment=T3CODE_HOST=127.0.0.1",
     `Environment=T3CODE_PORT=${member.port}`,
+    `Environment=${TEAM_SPACE_FILE_VARIABLE}=${spaceInvitePath(member.name)}`,
     `ExecStart=${[...program, "serve"].map(quoteSystemdWord).join(" ")}`,
     "StandardOutput=null",
     "KillMode=mixed",
@@ -227,6 +237,33 @@ const renderMemberUnit = (member: TeamMember, program: ReadonlyArray<string>) =>
     "UMask=0077",
     "PrivateTmp=yes",
     "ProtectProc=invisible",
+    "",
+    "[Install]",
+    "WantedBy=multi-user.target",
+    "",
+  ].join("\n");
+
+const renderSpaceUnit = (program: ReadonlyArray<string>) =>
+  [
+    "[Unit]",
+    "Description=Channels and notes the team shares",
+    "StartLimitIntervalSec=0",
+    "",
+    "[Service]",
+    `User=${SPACE_ACCOUNT}`,
+    `WorkingDirectory=${SPACE_DIR}`,
+    `ExecStart=${[...program, "team", "space", "serve", "--data", SPACE_DIR, "--port", String(SPACE_PORT)].map(quoteSystemdWord).join(" ")}`,
+    "AmbientCapabilities=CAP_NET_BIND_SERVICE",
+    "CapabilityBoundingSet=CAP_NET_BIND_SERVICE",
+    "NoNewPrivileges=yes",
+    "Restart=always",
+    "RestartSec=2",
+    "UMask=0077",
+    "PrivateTmp=yes",
+    "ProtectHome=yes",
+    "ProtectProc=invisible",
+    "ProtectSystem=strict",
+    `ReadWritePaths=${SPACE_DIR}`,
     "",
     "[Install]",
     "WantedBy=multi-user.target",
@@ -467,7 +504,7 @@ const make = Effect.gen(function* () {
     return home ?? (yield* new TeamStepError({ step: "find the home folder" }));
   });
 
-  const runAsMember = Effect.fn("TeamHost.runAsMember")(function* (
+  const runAs = Effect.fn("TeamHost.runAs")(function* (
     step: string,
     name: string,
     args: ReadonlyArray<string>,
@@ -489,6 +526,61 @@ const make = Effect.gen(function* () {
     ]);
   });
 
+  const openSpaceTo = Effect.fn("TeamHost.openSpaceTo")(function* (name: string) {
+    const step = "give the member the team space";
+    const invite = yield* runAs(step, SPACE_ACCOUNT, [
+      "team",
+      "space",
+      "invite",
+      name,
+      "--data",
+      SPACE_DIR,
+      "--url",
+      SPACE_URL,
+    ]);
+    const file = spaceInvitePath(name);
+    yield* attempt(
+      step,
+      fs
+        .makeDirectory(SPACE_INVITES_DIR, { recursive: true })
+        .pipe(
+          Effect.andThen(fs.remove(file, { force: true })),
+          Effect.andThen(fs.writeFileString(file, invite, { mode: 0o400 })),
+        ),
+    );
+    yield* run(step, "chown", [name, file]);
+  });
+
+  const closeSpaceTo = Effect.fn("TeamHost.closeSpaceTo")(function* (name: string) {
+    const step = "close the team space to the member";
+    yield* runAs(step, SPACE_ACCOUNT, ["team", "space", "revoke", name, "--data", SPACE_DIR]);
+    yield* attempt(step, fs.remove(spaceInvitePath(name), { force: true }));
+  });
+
+  const startSpace = Effect.fn("TeamHost.startSpace")(function* () {
+    if (!(yield* accountExists(SPACE_ACCOUNT))) {
+      yield* run("create the team space account", "useradd", [
+        "--system",
+        "--home-dir",
+        SPACE_DIR,
+        "--create-home",
+        "--shell",
+        "/usr/sbin/nologin",
+        SPACE_ACCOUNT,
+      ]);
+    }
+    yield* run("close the team space folder to others", "chmod", ["700", SPACE_DIR]);
+    yield* attempt(
+      "write the team space service",
+      Effect.flatMap(program, (words) =>
+        fs.writeFileString(systemdPath(SPACE_UNIT), renderSpaceUnit(words)),
+      ),
+    );
+    yield* run("load the team space service", "systemctl", ["daemon-reload"]);
+    yield* run("start the team space", "systemctl", ["enable", SPACE_UNIT]);
+    yield* run("start the team space", "systemctl", ["restart", SPACE_UNIT]);
+  });
+
   const pickPort = Effect.fn("TeamHost.pickPort")(function* (team: TeamFile) {
     const taken = new Set(team.members.map((member) => member.port));
     for (let port = FIRST_PORT; port <= LAST_PORT; port += 1) {
@@ -506,7 +598,7 @@ const make = Effect.gen(function* () {
     );
 
   const createInvite = Effect.fn("TeamHost.createInvite")(function* (team: TeamFile, name: string) {
-    const output = yield* runAsMember("create the invite", name, [
+    const output = yield* runAs("create the invite", name, [
       "auth",
       "pairing",
       "create",
@@ -533,6 +625,24 @@ const make = Effect.gen(function* () {
     answers("gh", ["auth", "status", "--help"], "--json"),
   ]).pipe(Effect.map((ready) => ready.every(Boolean)));
 
+  const writeMemberUnits = Effect.fn("TeamHost.writeMemberUnits")(function* (member: TeamMember) {
+    const unit = renderMemberUnit(member, yield* program);
+    yield* attempt(
+      "write the service",
+      Effect.all([
+        fs.writeFileString(systemdPath(memberUnit(member.name)), unit),
+        fs.writeFileString(systemdPath(memberSocket(member.name)), renderMemberSocket(member)),
+      ]),
+    );
+    yield* run("load the service", "systemctl", ["daemon-reload"]);
+  });
+
+  const connectMember = Effect.fn("TeamHost.connectMember")(function* (member: TeamMember) {
+    yield* openSpaceTo(member.name);
+    yield* writeMemberUnits(member);
+    yield* run("restart the service", "systemctl", ["restart", memberUnit(member.name)]);
+  });
+
   const init = Effect.fn("TeamHost.init")(function* (domain: string) {
     yield* requireRoot;
     if (!(yield* attempt("read the Caddyfile", fs.exists(CADDY_FILE)))) {
@@ -558,6 +668,8 @@ const make = Effect.gen(function* () {
     yield* run("load the Caddy service", "systemctl", ["daemon-reload"]);
     yield* run("restart Caddy", "systemctl", ["restart", "caddy"]);
     yield* requireClosedCaddyAdmin;
+    yield* startSpace();
+    yield* Effect.forEach(team.members, connectMember, { discard: true });
     return { gitHubReady: yield* gitHubReady };
   });
 
@@ -592,19 +704,12 @@ const make = Effect.gen(function* () {
     yield* requireProtectedPorts();
     yield* requireClosedCaddyAdmin;
     const restored = yield* ensureAccount(name);
-    yield* runAsMember("name the member's environment", name, ["environment", "name", name]);
+    yield* runAs("name the member's environment", name, ["environment", "name", name]);
     const member = { name, port: yield* pickPort(team) };
     const next = { ...team, members: [...team.members, member] };
-    const unit = renderMemberUnit(member, yield* program);
     return yield* Effect.gen(function* () {
-      yield* attempt(
-        "write the service",
-        Effect.all([
-          fs.writeFileString(systemdPath(memberUnit(name)), unit),
-          fs.writeFileString(systemdPath(memberSocket(name)), renderMemberSocket(member)),
-        ]),
-      );
-      yield* run("load the service", "systemctl", ["daemon-reload"]);
+      yield* openSpaceTo(name);
+      yield* writeMemberUnits(member);
       yield* run("start the service", "systemctl", [
         "enable",
         "--now",
@@ -618,7 +723,9 @@ const make = Effect.gen(function* () {
       return { ...link, restored };
     }).pipe(
       Effect.onError(() =>
-        Effect.all([deleteRoute(name), deleteService(name)], { mode: "result" }),
+        Effect.all([deleteRoute(name), deleteService(name), closeSpaceTo(name)], {
+          mode: "result",
+        }),
       ),
     );
   });
@@ -633,6 +740,7 @@ const make = Effect.gen(function* () {
     yield* deleteRoute(name);
     yield* publishRoutes(next);
     yield* deleteService(name);
+    yield* closeSpaceTo(name);
     yield* closeAccount(name);
     yield* saveTeam(next);
   });

@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The team space is its own Node HTTP server.
 import { TeamSpaceError, type TeamSpaceEvent } from "@t3tools/contracts/teamSpace";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as Effect from "effect/Effect";

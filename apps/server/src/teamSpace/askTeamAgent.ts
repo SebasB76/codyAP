@@ -18,6 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { firstLineTitle } from "../mcp/firstLineTitle.ts";
@@ -29,6 +30,8 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as Repositories from "../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as TeamSpace from "./TeamSpace.ts";
+
+const isTeamSpaceError = Schema.is(TeamSpaceError);
 
 const launchFailed = (message: string) => (cause: unknown) =>
   new TeamSpaceError({ reason: "launch_failed", message, cause });
@@ -176,7 +179,7 @@ export const askTeamAgent = Effect.fn("askTeamAgent")(function* (input: TeamSpac
   }
   return yield* launch(channel, input).pipe(
     Effect.mapError((cause) =>
-      cause instanceof TeamSpaceError
+      isTeamSpaceError(cause)
         ? cause
         : launchFailed("The agent could not start. Try again, or start a thread yourself.")(cause),
     ),

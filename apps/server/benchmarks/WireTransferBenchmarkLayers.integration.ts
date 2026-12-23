@@ -470,7 +470,7 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
       ),
     ).pipe(Layer.provide(EnvironmentTheme.layer)),
     HomeWidgets.layer,
-    TeamSpace.layer,
+    TeamSpace.layer.pipe(Layer.provide(RepositoryIdentityResolver.layer)),
     Layer.effect(
       EnvironmentAuth.EnvironmentAuth,
       Effect.map(EnvironmentAuth.EnvironmentAuth, (base) =>

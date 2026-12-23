@@ -26,7 +26,7 @@ import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as RpcClient from "effect/rpc/RpcClient";
-import type { RpcClientError } from "effect/rpc/RpcClientError";
+import type * as RpcClientError from "effect/rpc/RpcClientError";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
 
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
@@ -94,14 +94,14 @@ const withoutTeam = TeamSpace.of({
   joined: false,
   state: Effect.succeed(EMPTY_TEAM_SPACE_STATE),
   events: Stream.concat(Stream.succeed({ type: "offline" }), Stream.never),
-  channelOf: () => Effect.succeed(undefined),
-  briefing: () => Effect.succeed(undefined),
-  createChannel: () => notJoined,
-  post: () => notJoined,
-  update: () => notJoined,
-  remove: () => notJoined,
-  reportWork: () => notJoined,
-  search: () => notJoined,
+  channelOf: Effect.fn("TeamSpace.channelOf")(() => Effect.undefined),
+  briefing: Effect.fn("TeamSpace.briefing")(() => Effect.undefined),
+  createChannel: Effect.fn("TeamSpace.createChannel")(() => notJoined),
+  post: Effect.fn("TeamSpace.post")(() => notJoined),
+  update: Effect.fn("TeamSpace.update")(() => notJoined),
+  remove: Effect.fn("TeamSpace.remove")(() => notJoined),
+  reportWork: Effect.fn("TeamSpace.reportWork")(() => notJoined),
+  search: Effect.fn("TeamSpace.search")(() => notJoined),
 });
 
 export const channelFollowing = (
@@ -171,7 +171,7 @@ const connect = Effect.fn("TeamSpace.connect")(function* (credentials: TeamSpace
     return channelFollowing(state, identity);
   });
 
-  const call = <A>(effect: Effect.Effect<A, TeamSpaceError | RpcClientError>) =>
+  const call = <A>(effect: Effect.Effect<A, TeamSpaceError | RpcClientError.RpcClientError>) =>
     effect.pipe(Effect.catchTags({ RpcClientError: (cause) => Effect.fail(offline(cause)) }));
 
   return TeamSpace.of({
@@ -186,12 +186,16 @@ const connect = Effect.fn("TeamSpace.connect")(function* (credentials: TeamSpace
         ? undefined
         : renderTeamBriefing(space, channel);
     }),
-    createChannel: (input) => call(client.createChannel(input)),
-    post: (input) => call(client.post(input)),
-    update: (input) => call(client.update(input)),
-    remove: (id) => call(client.remove({ id })),
-    reportWork: (input) => call(client.reportWork(input)),
-    search: (input) => call(client.search(input)).pipe(Effect.map(({ entries }) => entries)),
+    createChannel: Effect.fn("TeamSpace.createChannel")((input) =>
+      call(client.createChannel(input)),
+    ),
+    post: Effect.fn("TeamSpace.post")((input) => call(client.post(input))),
+    update: Effect.fn("TeamSpace.update")((input) => call(client.update(input))),
+    remove: Effect.fn("TeamSpace.remove")((id) => call(client.remove({ id }))),
+    reportWork: Effect.fn("TeamSpace.reportWork")((input) => call(client.reportWork(input))),
+    search: Effect.fn("TeamSpace.search")((input) =>
+      call(client.search(input)).pipe(Effect.map(({ entries }) => entries)),
+    ),
   });
 });
 

@@ -26,11 +26,11 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 export const TEAM_SPACE_PATH = "/team-space";
 
 export class CurrentMember extends Context.Service<CurrentMember, { readonly name: string }>()(
-  "t3/teamSpace/CurrentMember",
+  "t3/teamSpace/protocol/CurrentMember",
 ) {}
 
 export class MemberAuth extends RpcMiddleware.Service<MemberAuth, { provides: CurrentMember }>()(
-  "t3/teamSpace/MemberAuth",
+  "t3/teamSpace/protocol/MemberAuth",
   { error: TeamSpaceError },
 ) {}
 

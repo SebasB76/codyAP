@@ -207,7 +207,7 @@ const layerIdentityAndStores = Layer.mergeAll(
   DocumentText.layer,
   EnvironmentThemeService.layer,
   HomeWidgets.layer,
-  TeamSpace.layer,
+  TeamSpace.layer.pipe(Layer.provide(RepositoryIdentityResolver.layer)),
   HostResources.layer,
   ProjectStore.layer,
   ProjectionStoreV2.layer,

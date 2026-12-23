@@ -13,6 +13,7 @@ import {
 } from "@t3tools/contracts/teamSpace";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -20,7 +21,6 @@ import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as NodeCrypto from "node:crypto";
 
 import type { TeamSpaceWorkInput } from "./protocol.ts";
 
@@ -97,7 +97,7 @@ const toEntry = (row: typeof EntryRow.Type): TeamEntry => ({
   updatedAt: row.updatedAt,
 });
 
-const hashToken = (token: string) => NodeCrypto.createHash("sha256").update(token).digest("hex");
+const isTeamSpaceError = Schema.is(TeamSpaceError);
 
 const toSearchExpression = (query: string) =>
   query
@@ -111,7 +111,7 @@ const refuse = (reason: TeamSpaceError["reason"], message: string) =>
 
 const internal = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.mapError(effect, (cause) =>
-    cause instanceof TeamSpaceError
+    isTeamSpaceError(cause)
       ? cause
       : new TeamSpaceError({
           reason: "internal",
@@ -155,6 +155,11 @@ export class TeamSpaceStore extends Context.Service<
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const random = yield* SecureRandom.SecureRandom;
+  const digest = yield* Digest.Digest;
+  const hashToken = (token: string) =>
+    digest
+      .digest(Digest.sha256, new TextEncoder().encode(token))
+      .pipe(Effect.map((hash) => Buffer.from(hash).toString("hex")));
   const changes = yield* PubSub.unbounded<TeamSpaceEvent>();
   const announce = (event: TeamSpaceEvent) => PubSub.publish(changes, event).pipe(Effect.asVoid);
   const now = Effect.map(DateTime.now, DateTime.formatIso);
@@ -261,10 +266,10 @@ const make = Effect.gen(function* () {
   return TeamSpaceStore.of({
     changes,
     issueToken: Effect.fn("TeamSpaceStore.issueToken")(function* (member) {
-      const token = NodeCrypto.randomBytes(32).toString("base64url");
+      const token = Buffer.from(yield* random.randomBytes(32)).toString("base64url");
       yield* sql`
         INSERT INTO members (name, token_hash, created_at)
-        VALUES (${member}, ${hashToken(token)}, ${yield* now})
+        VALUES (${member}, ${yield* hashToken(token)}, ${yield* now})
         ON CONFLICT (name) DO UPDATE SET token_hash = excluded.token_hash
       `;
       return token;
@@ -274,7 +279,7 @@ const make = Effect.gen(function* () {
     }, internal),
     memberOf: Effect.fn("TeamSpaceStore.memberOf")(function* (token) {
       const rows = yield* sql<{ name: string }>`
-        SELECT name FROM members WHERE token_hash = ${hashToken(token)}
+        SELECT name FROM members WHERE token_hash = ${yield* hashToken(token)}
       `;
       return rows[0]?.name;
     }, internal),

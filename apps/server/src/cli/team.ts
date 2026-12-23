@@ -7,6 +7,7 @@ import * as Command from "effect/cli/Command";
 
 import * as ProcessRunner from "../processRunner.ts";
 import * as TeamHost from "../team/TeamHost.ts";
+import { teamSpaceCommand } from "./teamSpace.ts";
 
 const runWithTeamHost = <A>(
   use: (host: TeamHost.TeamHost["Service"]) => Effect.Effect<A, TeamHost.TeamHostError>,
@@ -127,5 +128,12 @@ const listCommand = Command.make("list").pipe(
 
 export const teamCommand = Command.make("team").pipe(
   Command.withDescription("Host a T3 Code server for each person on a team (Linux, as root)."),
-  Command.withSubcommands([initCommand, addCommand, inviteCommand, listCommand, removeCommand]),
+  Command.withSubcommands([
+    initCommand,
+    addCommand,
+    inviteCommand,
+    listCommand,
+    removeCommand,
+    teamSpaceCommand,
+  ]),
 );
