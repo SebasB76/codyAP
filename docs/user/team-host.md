@@ -18,7 +18,7 @@ sudo chown -R root:root /opt/t3code
 sudo chmod -R go-w /opt/t3code
 ```
 
-`init` restarts Caddy once and moves its configuration endpoint from `localhost:2019` to a socket that members cannot open. Members' servers use ports 700 to 898, which only root can hand out.
+`init` restarts Caddy once and moves its configuration endpoint from `localhost:2019` to a socket that members cannot open. Members' servers use ports 700 to 898 and the [team space](./team-space.md) uses 699, which only root can hand out. The team space keeps its data in `/var/lib/t3code-team-space`; include it in your backups.
 
 Members have no `sudo`, so install what their projects need before inviting them. On Ubuntu 24.04:
 
@@ -43,7 +43,7 @@ Removing someone stops everything they were running and closes their Linux accou
 
 A server that stopped starts again when its owner opens their address.
 
-After replacing `t3` with a newer version, restart every server with `sudo systemctl restart 't3code-member-*.service'`. This stops running agents.
+After replacing `t3` with a newer version, restart every server with `sudo systemctl restart t3code-team-space.service 't3code-member-*.service'`. If the team was set up before team spaces existed, run `sudo t3 team init <domain>` again instead. This stops running agents.
 
 ## Sign in to your own account
 
@@ -55,7 +55,7 @@ On the Welcome page, or later in **Settings → Providers**, each member signs i
 
 ## What members share, and what they don't
 
-Each member has a separate Linux account, so nobody else on the team can read their threads, projects, worktrees or sign-ins.
+Each member has a separate Linux account, so nobody else on the team can read their threads, projects, worktrees or sign-ins. They share only the [team space](./team-space.md): channels, decisions, tasks, and the title, state and last answer of threads on the team's repositories.
 
 - **An administrator can read everything.** Anyone with root on the machine can open every home folder.
 - **`localhost` is shared.** A development server one member starts can be opened by the others from the same machine. T3 Code's own servers still ask for a sign-in.
@@ -64,6 +64,8 @@ Each member has a separate Linux account, so nobody else on the team can read th
 - **Docker is not available to members.** Adding someone to the `docker` group gives them root, and with it everyone's sign-ins.
 
 ## Work together
+
+The [team space](./team-space.md) keeps a channel per project, and every agent starts with its decisions and open tasks.
 
 Agents already split work into subagents and worktrees inside one member's server ([Subagents and delegation](./subagents.md)).
 
