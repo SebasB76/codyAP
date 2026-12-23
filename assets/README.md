@@ -1,6 +1,18 @@
 # Brand icons
 
-The three Icon Composer projects are the source of truth for full application icons:
+## codyAP web icons
+
+`prod/logo.svg`, `dev/logo.svg` and `nightly/logo.svg` are the source of truth for the codyAP mark. The three differ only in background color. The mark is a "c" that joins a person (the circle) and an agent (the square). It is drawn on a 64-unit grid in steps of 4, so its edges stay sharp at 16 px.
+
+After changing a logo, run `vp run icons:export:web`. It works on any system. It regenerates the favicons, touch icons and manifest icons of each variant, and copies the development set to `apps/web/public`. `apps/web/src/components/CodyapMark.tsx` holds the one-color version the app draws, so change it too.
+
+The generated files keep the names they have in T3 Code (`t3-black-web-*`, `blueprint-web-*`, `nightly-web-*`), so upstream changes merge without conflicts.
+
+## Desktop and mobile icons
+
+codyAP does not ship desktop or mobile apps, so these icons are still T3 Code's. Replace them before you distribute either app.
+
+The three Icon Composer projects are the source of truth for them:
 
 - `dev/app-icon.icon`
 - `nightly/app-icon.icon`
@@ -8,7 +20,7 @@ The three Icon Composer projects are the source of truth for full application ic
 
 Each project uses `text.svg` for the T3 mark and `background.svg` when the background is a vector layer. Additional layers use semantic names that describe their role and placement.
 
-Run `vp run icons:export` from the repository root to regenerate the tracked iOS, Linux, Windows, and web assets. The development web exports are also copied to `apps/web/public` for the browser favicon, web app manifest icons, and splash screen. Run `vp run icons:check` to verify that the generated assets and public copies match their sources without changing files.
+Run `vp run icons:export` from the repository root to regenerate the tracked iOS, Linux and Windows assets. Run `vp run icons:check` to verify that they match their sources without changing files.
 
 Exporting requires Icon Composer 2 or newer on macOS. The script selects the newest compatible exporter from Xcode or a standalone Icon Composer installation and pins design generation 26. Set `ICON_COMPOSER_TOOL` to the full path of `Icon Composer.app/Contents/Executables/ictool` to override automatic discovery.
 
