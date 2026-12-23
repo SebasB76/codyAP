@@ -1190,8 +1190,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Searched T3 tools ${{ count }} time`,
-                other: part`Searched T3 tools ${{ count }} times`,
+                one: part`Searched codyAP tools ${{ count }} time`,
+                other: part`Searched codyAP tools ${{ count }} times`,
               },
             )}`,
           )
@@ -1199,8 +1199,8 @@ export function summarizeT3ToolCalls(
             msg`${plural(
               { count },
               {
-                one: part`Tried to search T3 tools ${{ count }} time`,
-                other: part`Tried to search T3 tools ${{ count }} times`,
+                one: part`Tried to search codyAP tools ${{ count }} time`,
+                other: part`Tried to search codyAP tools ${{ count }} times`,
               },
             )}`,
           );
@@ -1638,6 +1638,75 @@ export function summarizeT3ToolCalls(
               {
                 one: part`Tried to list Home Screen widgets ${{ count }} time`,
                 other: part`Tried to list Home Screen widgets ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "team-read": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Read the team space ${{ count }} time`,
+                other: part`Read the team space ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to read the team space ${{ count }} time`,
+                other: part`Tried to read the team space ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "team-write": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Saved ${{ count }} team note`,
+                other: part`Saved ${{ count }} team notes`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to save ${{ count }} team note`,
+                other: part`Tried to save ${{ count }} team notes`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "team-update": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Updated ${{ count }} team note`,
+                other: part`Updated ${{ count }} team notes`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to update ${{ count }} team note`,
+                other: part`Tried to update ${{ count }} team notes`,
               },
             )}`,
           );

@@ -17,7 +17,7 @@ import { type M, msg, T, useGT, Var, useMessages } from "gt-react";
 import { CheckIcon, ExternalLinkIcon, CopyIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { T3AppIcon } from "~/components/T3AppIcon";
+import { GitHubIcon } from "~/components/Icons";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
@@ -55,7 +55,7 @@ function ExternalLink(props: { readonly href: string; readonly children: ReactNo
 function AppMark(props: { readonly signedIn: boolean }) {
   return (
     <div className="relative size-10 shrink-0">
-      <T3AppIcon className="size-full" />
+      <GitHubIcon className="size-full" aria-hidden />
       {props.signedIn ? (
         <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-success text-white ring-2 ring-card">
           <CheckIcon aria-hidden className="size-2.5" strokeWidth={3} />

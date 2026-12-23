@@ -1435,7 +1435,7 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in T3 Code"),
+    title: msg("Open pull requests in codyAP"),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
@@ -1587,6 +1587,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Repositories"),
     to: "/settings/projects",
     searchTerms: [msg("tracked folders multi repo workspace code-workspace rescan add folder")],
+  },
+  {
+    id: "all-clients",
+    title: msg("Clients on every environment"),
+    to: "/settings/access",
+    searchTerms: [msg("devices browsers sessions access revoke last connected everywhere")],
   },
   {
     id: "environment-icon",

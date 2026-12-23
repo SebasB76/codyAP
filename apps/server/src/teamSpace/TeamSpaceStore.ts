@@ -19,6 +19,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -26,6 +27,7 @@ import type { TeamSpaceWorkInput } from "./protocol.ts";
 
 const RECENT_PER_CHANNEL = 200;
 const SEARCH_LIMIT = 40;
+const OPEN_RETRY = { schedule: Schedule.spaced("250 millis"), times: 20 };
 const GENERAL_CHANNEL = "general";
 const CHANNEL_CREATOR = "codyAP";
 
@@ -99,12 +101,14 @@ const toEntry = (row: typeof EntryRow.Type): TeamEntry => ({
 
 const isTeamSpaceError = Schema.is(TeamSpaceError);
 
-const toSearchExpression = (query: string) =>
+const searchWords = (query: string) =>
   query
-    .split(/\s+/u)
-    .filter((word) => word !== "")
-    .map((word) => `"${word.replaceAll('"', '""')}"*`)
-    .join(" ");
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}-]+/u)
+    .filter((word) => word !== "");
+
+const prefixes = (words: ReadonlyArray<string>, join: " AND " | " OR ") =>
+  words.map((word) => `"${word}"*`).join(join);
 
 const refuse = (reason: TeamSpaceError["reason"], message: string) =>
   new TeamSpaceError({ reason, message });
@@ -379,20 +383,36 @@ const make = Effect.gen(function* () {
       `.pipe(Effect.flatMap(announceEntry));
     }, internal),
     search: Effect.fn("TeamSpaceStore.search")(function* ({ query, channelId }) {
-      const expression = toSearchExpression(query);
-      if (expression === "") return [];
-      const rows = yield* sql`
-        SELECT ${entryColumns} FROM entries_search
-        JOIN entries ON entries.position = entries_search.rowid
-        WHERE entries_search MATCH ${expression}
-          AND (${channelId ?? null} IS NULL OR channel_id = ${channelId ?? null})
-        ORDER BY rank
-        LIMIT ${SEARCH_LIMIT}
-      `.pipe(Effect.flatMap(decodeEntries));
+      const asked = searchWords(query);
+      const named =
+        channelId === undefined
+          ? (yield* channels).find((channel) => asked.includes(channel.name))
+          : undefined;
+      const within = channelId ?? named?.id ?? null;
+      const words = asked.filter((word) => word !== named?.name);
+      if (words.length === 0) {
+        if (within === null) return [];
+        const latest = yield* sql`
+          SELECT ${entryColumns} FROM entries WHERE channel_id = ${within}
+          ORDER BY status = 'open' DESC, position DESC LIMIT ${SEARCH_LIMIT}
+        `.pipe(Effect.flatMap(decodeEntries));
+        return latest.map(toEntry);
+      }
+      const matching = (expression: string) =>
+        sql`
+          SELECT ${entryColumns} FROM entries_search
+          JOIN entries ON entries.position = entries_search.rowid
+          WHERE entries_search MATCH ${expression} AND (${within} IS NULL OR channel_id = ${within})
+          ORDER BY rank LIMIT ${SEARCH_LIMIT}
+        `.pipe(Effect.flatMap(decodeEntries));
+      const exact = yield* matching(prefixes(words, " AND "));
+      const rows = exact.length > 0 ? exact : yield* matching(prefixes(words, " OR "));
       return rows.map(toEntry);
     }, internal),
   });
 });
 
 export const layer = (filename: string) =>
-  Layer.effect(TeamSpaceStore, make).pipe(Layer.provide(NodeSqliteClient.layer({ filename })));
+  Layer.effect(TeamSpaceStore, make.pipe(Effect.retry(OPEN_RETRY))).pipe(
+    Layer.provide(NodeSqliteClient.layer({ filename })),
+  );

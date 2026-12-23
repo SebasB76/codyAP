@@ -76,6 +76,7 @@ import {
   projectMcpServerConfigs,
   removeMcpServer,
   removeMcpServerCopy,
+  saveMcpServerPatch,
   type McpServerNote,
   type McpServerNoteTone,
   type McpServerSource,
@@ -143,12 +144,14 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
       : [],
   );
   const configs = settings?.mcpServers ?? {};
-  const names = new Set(Object.keys(configs));
+  const canEditProjectServers = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.projectMcpServerEdits === true,
+  );
   // A server just added at an address signs in as soon as its row shows it offers one.
   const [signInNext, setSignInNext] = useState<string | null>(null);
   const servers = useMcpServerDialog({
     environmentId,
-    names,
     onAdded: (name, config) => {
       if (config.transport.type === "http") setSignInNext(name);
     },
@@ -272,6 +275,9 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
             canEdit={canChange}
             editDisabledReason={writeDisabledReason}
             lockedReason={lockedReason}
+            {...(canEditProjectServers
+              ? { onEdit: (name, config) => servers.edit(name, config, project.id) }
+              : {})}
             sectionId={`project-mcp-servers-${project.id}`}
             title={gt`This project's servers`}
             description={
@@ -608,7 +614,7 @@ function RemoveMcpServer({
         variant={compact ? "ghost" : "outline"}
         size={compact ? "icon-sm" : "sm"}
         disabled={disabled}
-        aria-label={gt`Remove ${{ server: name }} from T3 Code`}
+        aria-label={gt`Remove ${{ server: name }} from codyAP`}
         onClick={() => setRemoving("confirm")}
       >
         <Trash2Icon aria-hidden />
@@ -789,11 +795,13 @@ function McpGatewayServerRow({
               size="sm"
               variant="outline"
               disabled={!canEdit}
-              aria-label={gt`Turn ${{ server: server.name }} back on for agents in T3 Code`}
+              aria-label={gt`Turn ${{ server: server.name }} back on for agents in codyAP`}
               onClick={() =>
                 void save({
                   environmentId,
-                  input: { patch: { mcpServers: { [server.name]: { ...config, enabled: true } } } },
+                  input: {
+                    patch: saveMcpServerPatch(server.name, { ...config, enabled: true }, projectId),
+                  },
                 })
               }
             >
@@ -1021,7 +1029,7 @@ function AgentMcpServerRows({
       <Button
         size="sm"
         variant="outline"
-        aria-label={gt`Turn ${{ server: name }} back on for agents in T3 Code`}
+        aria-label={gt`Turn ${{ server: name }} back on for agents in codyAP`}
         disabled={!canSwitch || switchLockedReason !== undefined}
         onClick={() => {
           if (perServerUpdates) {
@@ -1050,7 +1058,7 @@ function AgentMcpServerRows({
       title={gt`Found in your agents`}
       description={
         <T>
-          Servers from your agents' own configs. Adding one copies it to T3 Code without changing
+          Servers from your agents' own configs. Adding one copies it to codyAP without changing
           their files.
         </T>
       }
@@ -1216,7 +1224,7 @@ function AgentMcpServerRows({
                     render={
                       <span className="inline-flex cursor-default items-center gap-1 text-xs leading-5 text-muted-foreground" />
                     }
-                    label={gt`Already in T3 Code.`}
+                    label={gt`Already in codyAP.`}
                   >
                     <CheckIcon aria-hidden className="size-3.5 shrink-0" />
                     <T context="agent MCP server already added to T3 Code">Added</T>
@@ -1229,7 +1237,7 @@ function AgentMcpServerRows({
                         className="inline-flex cursor-default items-center gap-1.5 rounded-xs text-xs leading-5 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                       />
                     }
-                    label={gt`Uses SSE, which T3 Code doesn't support.`}
+                    label={gt`Uses SSE, which codyAP doesn't support.`}
                   >
                     <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
                     <T context="agent MCP server uses unsupported transport">Unsupported</T>
@@ -1239,7 +1247,7 @@ function AgentMcpServerRows({
                     <Button
                       size="sm"
                       variant="outline"
-                      aria-label={gt`Add ${{ server: server.name }} to T3 Code`}
+                      aria-label={gt`Add ${{ server: server.name }} to codyAP`}
                       disabled={!canAdd}
                       onClick={() => onImport(server, suggestMcpServerName(server.name, names))}
                     >

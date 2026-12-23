@@ -215,7 +215,7 @@ const quoteSystemdWord = (word: string) =>
 const renderMemberUnit = (member: TeamMember, program: ReadonlyArray<string>) =>
   [
     "[Unit]",
-    `Description=T3 Code server for ${member.name}`,
+    `Description=codyAP server for ${member.name}`,
     `Requires=${memberSocket(member.name)}`,
     "Wants=network-online.target",
     `After=network-online.target ${memberSocket(member.name)}`,
@@ -226,6 +226,7 @@ const renderMemberUnit = (member: TeamMember, program: ReadonlyArray<string>) =>
     "WorkingDirectory=~",
     "Environment=T3CODE_HOST=127.0.0.1",
     `Environment=T3CODE_PORT=${member.port}`,
+    "Environment=T3CODE_TELEMETRY_TIER=off",
     `Environment=${TEAM_SPACE_FILE_VARIABLE}=${spaceInvitePath(member.name)}`,
     `ExecStart=${[...program, "serve"].map(quoteSystemdWord).join(" ")}`,
     "StandardOutput=null",
@@ -273,7 +274,7 @@ const renderSpaceUnit = (program: ReadonlyArray<string>) =>
 const renderMemberSocket = (member: TeamMember) =>
   [
     "[Unit]",
-    `Description=T3 Code address for ${member.name}`,
+    `Description=codyAP address for ${member.name}`,
     "",
     "[Socket]",
     `ListenStream=127.0.0.1:${member.port}`,
@@ -579,6 +580,12 @@ const make = Effect.gen(function* () {
     yield* run("load the team space service", "systemctl", ["daemon-reload"]);
     yield* run("start the team space", "systemctl", ["enable", SPACE_UNIT]);
     yield* run("start the team space", "systemctl", ["restart", SPACE_UNIT]);
+    yield* attempt(
+      "reach the team space",
+      http
+        .get(SPACE_URL)
+        .pipe(Effect.retry({ schedule: Schedule.spaced("500 millis"), times: 60 })),
+    );
   });
 
   const pickPort = Effect.fn("TeamHost.pickPort")(function* (team: TeamFile) {

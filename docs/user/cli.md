@@ -22,6 +22,7 @@ See [Install T3 Code](./install.md#command-line) for installation (`curl -fsSL h
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `t3 service`          | Manage the background service (`install`, `status`, `restart`, `uninstall`, `protect [--undo]`). See [Background service](./background-service.md).   |
 | `t3 team`             | Host a server for each person on a team (`init`, `add`, `invite`, `list`, `remove`). Linux, as root. See [Host a team on one server](./team-host.md). |
+| `t3 team space`       | Run or join the space a team shares (`serve`, `invite`, `join`, `revoke`). See [Share a team space](./team-space.md).                                 |
 | `t3 update [version]` | Update `t3` and the service (`--channel nightly`, `--allow-downgrade`, `--yes`).                                                                      |
 | `t3 install`          | Install this version as the `t3` command. To install the background service, run `t3 service install`.                                                |
 | `t3 uninstall`        | Remove the launcher, background service, and downloaded versions (keeps `~/.t3/userdata` and `service.env`).                                          |

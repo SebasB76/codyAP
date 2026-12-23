@@ -72,7 +72,7 @@ const initCommand = Command.make("init", { domain: domainArgument }).pipe(
 
 const addCommand = Command.make("add", { name: nameArgument }).pipe(
   Command.withDescription(
-    "Give someone their own account and T3 Code server, and print their invite.",
+    "Give someone their own account and codyAP server, and print their invite.",
   ),
   Command.withHandler(({ name }) =>
     runWithTeamHost((host) => host.add(name)).pipe(
@@ -127,7 +127,7 @@ const listCommand = Command.make("list").pipe(
 );
 
 export const teamCommand = Command.make("team").pipe(
-  Command.withDescription("Host a T3 Code server for each person on a team (Linux, as root)."),
+  Command.withDescription("Host a codyAP server for each person on a team (Linux, as root)."),
   Command.withSubcommands([
     initCommand,
     addCommand,
