@@ -61,6 +61,7 @@ import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
+  MessagesSquareIcon,
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
@@ -140,6 +141,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { useScratchProject } from "../hooks/useScratchProject";
+import { useTeamEnvironmentId } from "./team/teamEnvironments";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
 import { pickTriageEnvironment } from "@t3tools/client-runtime/state/triage-target";
@@ -614,6 +616,7 @@ function OpenCommandPaletteDialog(props: {
       )
     : undefined;
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
+  const teamReachable = useTeamEnvironmentId() !== null;
   const serverConfigs = useServerConfigs();
   const activeThreadServerConfig = serverConfigs.get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
@@ -2114,6 +2117,19 @@ function OpenCommandPaletteDialog(props: {
       );
     },
   });
+
+  if (teamReachable) {
+    actionItems.push({
+      kind: "action",
+      value: "action:team",
+      searchTerms: ["team", "channels", "messages", "chat", "decisions", "tasks", "slack"],
+      title: gt`Open team`,
+      icon: <MessagesSquareIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/team" });
+      },
+    });
+  }
 
   if (workflowsReachable) {
     actionItems.push({
