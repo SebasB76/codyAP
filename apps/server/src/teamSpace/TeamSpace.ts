@@ -40,6 +40,8 @@ import { type TeamBriefing, renderTeamBriefing } from "./teamBriefing.ts";
 import { teamSpaceFile } from "./teamSpaceFile.ts";
 
 const RECONNECT_EVERY = "2 seconds";
+const SILENCE_MEANS_DISCONNECTED = "150 seconds";
+const ANSWER_WITHIN = "20 seconds";
 
 const decodeCredentials = Schema.decodeEffect(Schema.fromJsonString(TeamSpaceCredentials));
 
@@ -143,6 +145,7 @@ const connect = Effect.fn("TeamSpace.connect")(function* (credentials: TeamSpace
     );
 
   yield* client.subscribe({}).pipe(
+    Stream.timeout(SILENCE_MEANS_DISCONNECTED),
     Stream.runForEach(accept),
     Effect.catchCause((cause) => Effect.logDebug("the team space connection ended", { cause })),
     Effect.andThen(accept({ type: "offline" })),
@@ -172,7 +175,13 @@ const connect = Effect.fn("TeamSpace.connect")(function* (credentials: TeamSpace
   });
 
   const call = <A>(effect: Effect.Effect<A, TeamSpaceError | RpcClientError.RpcClientError>) =>
-    effect.pipe(Effect.catchTags({ RpcClientError: (cause) => Effect.fail(offline(cause)) }));
+    effect.pipe(
+      Effect.timeout(ANSWER_WITHIN),
+      Effect.catchTags({
+        RpcClientError: (cause) => Effect.fail(offline(cause)),
+        TimeoutError: (cause) => Effect.fail(offline(cause)),
+      }),
+    );
 
   return TeamSpace.of({
     joined: true,

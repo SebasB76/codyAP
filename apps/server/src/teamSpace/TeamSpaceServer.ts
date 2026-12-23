@@ -14,6 +14,8 @@ import * as NodeHttp from "node:http";
 import { CurrentMember, MemberAuth, TEAM_SPACE_PATH, TeamSpaceRpcs } from "./protocol.ts";
 import * as TeamSpaceStore from "./TeamSpaceStore.ts";
 
+const KEEP_ALIVE_EVERY = "1 minute";
+
 const layerMemberAuth = Layer.effect(
   MemberAuth,
   Effect.gen(function* () {
@@ -67,7 +69,15 @@ const layerHandlers = TeamSpaceRpcs.toLayer(
               type: "snapshot",
               snapshot: { me: name, members: yield* members, ...(yield* store.read) },
             };
-            return Stream.concat(Stream.succeed(snapshot), Stream.fromSubscription(subscription));
+            const keepAlive = Stream.tick(KEEP_ALIVE_EVERY).pipe(
+              Stream.drop(1),
+              Stream.mapEffect(() => members),
+              Stream.map((current): TeamSpaceEvent => ({ type: "members", members: current })),
+            );
+            return Stream.concat(
+              Stream.succeed(snapshot),
+              Stream.merge(Stream.fromSubscription(subscription), keepAlive),
+            );
           }),
         ),
       createChannel: (input) =>

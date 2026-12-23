@@ -7,6 +7,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import {
   type TeamChannel,
+  type TeamEntry,
   type TeamRepository,
   type TeamSpaceAskAgentInput,
   TeamSpaceError,
@@ -17,6 +18,7 @@ import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
@@ -100,6 +102,7 @@ const ownWorktree = Effect.fn("askTeamAgent.ownWorktree")(function* (workspaceRo
 
 const launch = Effect.fn("askTeamAgent.launch")(function* (
   channel: TeamChannel,
+  question: TeamEntry,
   input: TeamSpaceAskAgentInput,
 ) {
   const team = yield* TeamSpace.TeamSpace;
@@ -109,12 +112,6 @@ const launch = Effect.fn("askTeamAgent.launch")(function* (
   const launches = yield* ThreadLaunch.ThreadLaunchService;
   const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
 
-  const question = yield* team.post({
-    channelId: channel.id,
-    kind: "message",
-    text: input.text,
-    agent: null,
-  });
   const projectId = yield* projectFor(channel);
   const project = yield* projects.getById(projectId).pipe(Effect.flatMap(Effect.fromOption));
   const settings = resolveProjectSettings(
@@ -155,21 +152,24 @@ const launch = Effect.fn("askTeamAgent.launch")(function* (
     createdBy: "user",
     creationSource: "web",
   });
-  yield* team.reportWork({
-    channelId: channel.id,
-    agent: modelSelection.instanceId,
-    thread: { environmentId, threadId },
-    title,
-    text: "",
-    status: "working",
-    replyTo: question.id,
-    pullRequests: [],
-  });
+  yield* team
+    .reportWork({
+      channelId: channel.id,
+      agent: modelSelection.instanceId,
+      thread: { environmentId, threadId },
+      title,
+      text: "",
+      status: "working",
+      replyTo: question.id,
+      pullRequests: [],
+    })
+    .pipe(Effect.catch((cause) => Effect.logWarning("the team was not told", { cause })));
   return { threadId };
 });
 
 export const askTeamAgent = Effect.fn("askTeamAgent")(function* (input: TeamSpaceAskAgentInput) {
-  const { space } = yield* (yield* TeamSpace.TeamSpace).state;
+  const team = yield* TeamSpace.TeamSpace;
+  const { space } = yield* team.state;
   const channel = space?.channels.find(({ id }) => id === input.channelId);
   if (channel === undefined) {
     return yield* new TeamSpaceError({
@@ -177,11 +177,20 @@ export const askTeamAgent = Effect.fn("askTeamAgent")(function* (input: TeamSpac
       message: "That channel does not exist.",
     });
   }
-  return yield* launch(channel, input).pipe(
+  const question = yield* team.post({
+    channelId: channel.id,
+    kind: "message",
+    text: input.text,
+    agent: null,
+  });
+  const launching = yield* launch(channel, question, input).pipe(
+    Effect.tapCause(() => Effect.ignore(team.remove(question.id))),
     Effect.mapError((cause) =>
       isTeamSpaceError(cause)
         ? cause
         : launchFailed("The agent could not start. Try again, or start a thread yourself.")(cause),
     ),
+    Effect.forkDetach,
   );
+  return yield* Fiber.join(launching);
 });
