@@ -34,6 +34,7 @@ import type { serviceCommand } from "./cli/service.ts";
 import type { servicePreflightCommand } from "./cli/servicePreflight.ts";
 import type { speechWorkerCommand } from "./cli/speechWorker.ts";
 import type { sshHelperCommand } from "./cli/sshHelper.ts";
+import type { teamCommand } from "./cli/team.ts";
 import type { themeCommand } from "./cli/theme.ts";
 import type { threadCommand } from "./cli/thread.ts";
 import type { traceCommand } from "./cli/trace.ts";
@@ -146,6 +147,7 @@ type LoadedCliSubcommand =
   | typeof speechWorkerCommand
   | typeof sshHelperCommand
   | typeof servicePreflightCommand
+  | typeof teamCommand
   | typeof themeCommand
   | typeof traceCommand
   | typeof doctorCommand
@@ -305,6 +307,11 @@ function makeSubcommandEntries(
       name: "__service-preflight",
       unlisted: true,
       load: () => import("./cli/servicePreflight.ts").then((m) => m.servicePreflightCommand),
+    },
+    {
+      name: "team",
+      description: "Host a T3 Code server for each person on a team (Linux, as root).",
+      load: () => import("./cli/team.ts").then((m) => m.teamCommand),
     },
     {
       name: "theme",
