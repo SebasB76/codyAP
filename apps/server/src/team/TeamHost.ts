@@ -38,7 +38,7 @@ const encodeTeamFile = Schema.encodeEffect(fromJsonStringPretty(TeamFile));
 const PairingLink = Schema.Struct({ pairUrl: Schema.String, expiresAt: Schema.String });
 const decodePairingLink = Schema.decodeEffect(Schema.fromJsonString(PairingLink));
 
-export class TeamHostUnsupportedError extends Schema.TaggedError<TeamHostUnsupportedError>()(
+class TeamHostUnsupportedError extends Schema.TaggedError<TeamHostUnsupportedError>()(
   "TeamHostUnsupportedError",
   {},
 ) {
@@ -47,7 +47,7 @@ export class TeamHostUnsupportedError extends Schema.TaggedError<TeamHostUnsuppo
   }
 }
 
-export class TeamCaddyMissingError extends Schema.TaggedError<TeamCaddyMissingError>()(
+class TeamCaddyMissingError extends Schema.TaggedError<TeamCaddyMissingError>()(
   "TeamCaddyMissingError",
   {},
 ) {
@@ -56,16 +56,13 @@ export class TeamCaddyMissingError extends Schema.TaggedError<TeamCaddyMissingEr
   }
 }
 
-export class TeamNotSetUpError extends Schema.TaggedError<TeamNotSetUpError>()(
-  "TeamNotSetUpError",
-  {},
-) {
+class TeamNotSetUpError extends Schema.TaggedError<TeamNotSetUpError>()("TeamNotSetUpError", {}) {
   override get message(): string {
     return "This machine has no team yet. Run `t3 team init <domain>` first.";
   }
 }
 
-export class TeamMemberExistsError extends Schema.TaggedError<TeamMemberExistsError>()(
+class TeamMemberExistsError extends Schema.TaggedError<TeamMemberExistsError>()(
   "TeamMemberExistsError",
   { member: Schema.String },
 ) {
@@ -74,7 +71,7 @@ export class TeamMemberExistsError extends Schema.TaggedError<TeamMemberExistsEr
   }
 }
 
-export class TeamMemberMissingError extends Schema.TaggedError<TeamMemberMissingError>()(
+class TeamMemberMissingError extends Schema.TaggedError<TeamMemberMissingError>()(
   "TeamMemberMissingError",
   { member: Schema.String },
 ) {
@@ -83,7 +80,7 @@ export class TeamMemberMissingError extends Schema.TaggedError<TeamMemberMissing
   }
 }
 
-export class TeamAccountTakenError extends Schema.TaggedError<TeamAccountTakenError>()(
+class TeamAccountTakenError extends Schema.TaggedError<TeamAccountTakenError>()(
   "TeamAccountTakenError",
   { member: Schema.String },
 ) {
@@ -92,7 +89,7 @@ export class TeamAccountTakenError extends Schema.TaggedError<TeamAccountTakenEr
   }
 }
 
-export class TeamPortsExhaustedError extends Schema.TaggedError<TeamPortsExhaustedError>()(
+class TeamPortsExhaustedError extends Schema.TaggedError<TeamPortsExhaustedError>()(
   "TeamPortsExhaustedError",
   {},
 ) {
@@ -101,7 +98,7 @@ export class TeamPortsExhaustedError extends Schema.TaggedError<TeamPortsExhaust
   }
 }
 
-export class TeamServerSilentError extends Schema.TaggedError<TeamServerSilentError>()(
+class TeamServerSilentError extends Schema.TaggedError<TeamServerSilentError>()(
   "TeamServerSilentError",
   { member: Schema.String, cause: Schema.Defect() },
 ) {
@@ -110,7 +107,7 @@ export class TeamServerSilentError extends Schema.TaggedError<TeamServerSilentEr
   }
 }
 
-export class TeamStepError extends Schema.TaggedError<TeamStepError>()("TeamStepError", {
+class TeamStepError extends Schema.TaggedError<TeamStepError>()("TeamStepError", {
   step: Schema.String,
   exitCode: Schema.optional(Schema.Number),
   cause: Schema.optional(Schema.Defect()),
