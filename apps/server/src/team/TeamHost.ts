@@ -579,6 +579,12 @@ const make = Effect.gen(function* () {
     yield* run("load the team space service", "systemctl", ["daemon-reload"]);
     yield* run("start the team space", "systemctl", ["enable", SPACE_UNIT]);
     yield* run("start the team space", "systemctl", ["restart", SPACE_UNIT]);
+    yield* attempt(
+      "reach the team space",
+      http
+        .get(SPACE_URL)
+        .pipe(Effect.retry({ schedule: Schedule.spaced("500 millis"), times: 60 })),
+    );
   });
 
   const pickPort = Effect.fn("TeamHost.pickPort")(function* (team: TeamFile) {

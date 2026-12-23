@@ -89,4 +89,5 @@ export const layer = (options: { readonly host: string; readonly port: number })
       Layer.provide(layerMemberAuth),
       Layer.provide(RpcSerialization.layerNdjson),
     ),
+    { disableLogger: true },
   ).pipe(Layer.provide(NodeHttpServer.layer(NodeHttp.createServer, options)));

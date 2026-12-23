@@ -59,9 +59,6 @@ const pullRequestsOf = (thread: OrchestrationV2ThreadShell): ReadonlyArray<TeamP
     state: snapshot === null ? null : snapshot.isDraft ? "draft" : snapshot.state,
   }));
 
-const replyOf = ({ latestVisibleMessage: message }: OrchestrationV2ThreadShell) =>
-  message?.role === "assistant" ? graphemePrefix(message.text, TEAM_ENTRY_TEXT_MAX) : "";
-
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const team = yield* TeamSpace.TeamSpace;
@@ -70,6 +67,21 @@ export const layer = Layer.effectDiscard(
     const threads = yield* ThreadManagement.ThreadManagementService;
     const projects = yield* ProjectService.ProjectService;
     const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
+
+    const replyOf = Effect.fn("TeamSpaceReports.replyOf")(function* (
+      thread: OrchestrationV2ThreadShell,
+    ) {
+      if (thread.latestRunId === null) return "";
+      const { turnItems } = yield* threads.getThreadRecords(thread.id, ["turnItems"], {
+        turnItemRunId: thread.latestRunId,
+      });
+      const reply = turnItems.findLast(
+        (item) => item.type === "assistant_message" && item.text.trim() !== "",
+      );
+      return reply?.type === "assistant_message"
+        ? graphemePrefix(reply.text, TEAM_ENTRY_TEXT_MAX)
+        : "";
+    });
 
     const report = Effect.fn("TeamSpaceReports.report")(
       function* (threadId: ThreadId) {
@@ -90,7 +102,7 @@ export const layer = Layer.effectDiscard(
           agent: thread.providerInstanceId,
           thread: { environmentId, threadId },
           title: thread.title,
-          text: status === "working" ? "" : replyOf(thread),
+          text: status === "working" ? "" : yield* replyOf(thread),
           status,
           replyTo: null,
           pullRequests: pullRequestsOf(thread),
