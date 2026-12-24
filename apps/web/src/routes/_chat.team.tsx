@@ -10,6 +10,7 @@ export const Route = createFileRoute("/_chat/team")({
     env: readParam(raw.env),
     channel: readParam(raw.channel),
     entry: readParam(raw.entry),
+    view: raw.view === "now" ? "now" : undefined,
   }),
   component: TeamPage,
 });

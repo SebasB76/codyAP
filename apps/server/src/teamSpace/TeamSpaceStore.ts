@@ -1,9 +1,11 @@
 import {
+  TeamAnswer,
   type TeamChannel,
   TeamChannelId,
   TeamEntry,
   TeamEntryId,
   TeamPullRequest,
+  TeamRequest,
   type TeamSpaceCreateChannelInput,
   TeamSpaceError,
   type TeamSpaceEvent,
@@ -55,6 +57,8 @@ const EntryRow = Schema.Struct({
   threadId: Schema.NullOr(Schema.String),
   replyTo: Schema.NullOr(TeamEntryId),
   pullRequests: Schema.fromJsonString(Schema.Array(TeamPullRequest)),
+  request: Schema.NullOr(Schema.fromJsonString(TeamRequest)),
+  answer: Schema.NullOr(Schema.fromJsonString(TeamAnswer)),
   createdAt: Schema.String,
   updatedAt: Schema.String,
 });
@@ -64,6 +68,8 @@ const decodeEntries = Schema.decodeUnknownEffect(Schema.Array(EntryRow));
 const encodePullRequests = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Array(TeamPullRequest)),
 );
+const encodeRequest = Schema.encodeEffect(Schema.NullOr(Schema.fromJsonString(TeamRequest)));
+const encodeAnswer = Schema.encodeEffect(Schema.fromJsonString(TeamAnswer));
 
 const toChannel = (row: typeof ChannelRow.Type): TeamChannel => ({
   id: row.id,
@@ -95,6 +101,8 @@ const toEntry = (row: typeof EntryRow.Type): TeamEntry => ({
       : ({ environmentId: row.environmentId, threadId: row.threadId } as TeamEntry["thread"]),
   replyTo: row.replyTo,
   pullRequests: row.pullRequests,
+  request: row.request,
+  answer: row.answer,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
 });
@@ -150,6 +158,12 @@ export class TeamSpaceStore extends Context.Service<
       member: string,
       input: TeamSpaceWorkInput,
     ) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly entry: (id: TeamEntryId) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly recordAnswer: (
+      id: TeamEntryId,
+      request: TeamRequest,
+      answer: TeamAnswer,
+    ) => Effect.Effect<TeamEntry, TeamSpaceError>;
     readonly search: (
       input: TeamSpaceSearchInput,
     ) => Effect.Effect<ReadonlyArray<TeamEntry>, TeamSpaceError>;
@@ -204,11 +218,19 @@ const make = Effect.gen(function* () {
       thread_id TEXT,
       reply_to TEXT,
       pull_requests TEXT NOT NULL DEFAULT '[]',
+      request TEXT,
+      answer TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       UNIQUE (member, thread_id)
     )
   `;
+  const known = yield* sql<{ name: string }>`SELECT name FROM pragma_table_info('entries')`;
+  for (const column of ["request", "answer"]) {
+    if (!known.some(({ name }) => name === column)) {
+      yield* sql`ALTER TABLE entries ADD COLUMN ${sql(column)} TEXT`;
+    }
+  }
   yield* sql`CREATE INDEX IF NOT EXISTS entries_by_channel ON entries (channel_id, position)`;
   yield* sql`
     CREATE VIRTUAL TABLE IF NOT EXISTS entries_search USING fts5(
@@ -244,7 +266,7 @@ const make = Effect.gen(function* () {
     created_by AS "createdBy", created_at AS "createdAt"`;
   const entryColumns = sql`entries.id, channel_id AS "channelId", kind, entries.title, entries.text,
     status, member, agent, environment_id AS "environmentId", thread_id AS "threadId",
-    reply_to AS "replyTo", pull_requests AS "pullRequests", created_at AS "createdAt",
+    reply_to AS "replyTo", pull_requests AS "pullRequests", request, answer, created_at AS "createdAt",
     updated_at AS "updatedAt"`;
 
   const channels = sql`SELECT ${channelColumns} FROM channels ORDER BY created_at, name`.pipe(
@@ -298,7 +320,7 @@ const make = Effect.gen(function* () {
           FROM entries
         ) AS entries
         WHERE recency <= ${RECENT_PER_CHANNEL}
-          OR (kind IN ('decision', 'task') AND status = 'open')
+          OR status IN ('open', 'working', 'waiting', 'failed')
         ORDER BY position
       `.pipe(Effect.flatMap(decodeEntries));
       return { channels: yield* channels, entries: entries.map(toEntry) };
@@ -370,16 +392,34 @@ const make = Effect.gen(function* () {
       return yield* sql`
         INSERT INTO entries
           (id, channel_id, kind, title, text, status, member, agent, environment_id, thread_id,
-            reply_to, pull_requests, created_at, updated_at)
+            reply_to, pull_requests, request, created_at, updated_at)
         VALUES (${yield* newId}, ${input.channelId}, 'work', ${input.title}, ${input.text},
           ${input.status}, ${member}, ${input.agent}, ${input.thread.environmentId},
-          ${input.thread.threadId}, ${input.replyTo}, ${pullRequests}, ${at}, ${at})
+          ${input.thread.threadId}, ${input.replyTo}, ${pullRequests},
+          ${yield* encodeRequest(input.request)}, ${at}, ${at})
         ON CONFLICT (member, thread_id) DO UPDATE SET
           title = excluded.title, text = excluded.text, status = excluded.status,
           agent = excluded.agent, pull_requests = excluded.pull_requests,
+          request = excluded.request,
+          answer = CASE WHEN excluded.request IS NULL THEN entries.answer END,
           reply_to = COALESCE(entries.reply_to, excluded.reply_to),
           updated_at = excluded.updated_at
         RETURNING ${entryColumns}
+      `.pipe(Effect.flatMap(announceEntry));
+    }, internal),
+    entry: Effect.fn("TeamSpaceStore.entry")(function* (id) {
+      const [row] = yield* sql`SELECT ${entryColumns} FROM entries WHERE id = ${id}`.pipe(
+        Effect.flatMap(decodeEntries),
+      );
+      return row === undefined
+        ? yield* refuse("not_found", "That entry no longer exists.")
+        : toEntry(row);
+    }, internal),
+    recordAnswer: Effect.fn("TeamSpaceStore.recordAnswer")(function* (id, request, answer) {
+      return yield* sql`
+        UPDATE entries SET answer = ${yield* encodeAnswer(answer)}, request = CASE
+          WHEN json_extract(request, '$.id') <> ${request.id} THEN request END
+        WHERE id = ${id} RETURNING ${entryColumns}
       `.pipe(Effect.flatMap(announceEntry));
     }, internal),
     search: Effect.fn("TeamSpaceStore.search")(function* ({ query, channelId }) {

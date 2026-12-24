@@ -2143,6 +2143,14 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:team-space:ask-agent",
       tag: WS_METHODS.teamSpaceAskAgent,
     }),
+    answerTeamAgent: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:answer",
+      tag: WS_METHODS.teamSpaceAnswer,
+    }),
+    takeOverTeamWork: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:take-over",
+      tag: WS_METHODS.teamSpaceTakeOver,
+    }),
     deleteScheduledTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:delete",
       tag: WS_METHODS.scheduledTasksDelete,

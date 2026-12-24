@@ -1,3 +1,4 @@
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   TeamEntry,
@@ -88,4 +89,29 @@ const TeamUpdateTool = Tool.make("t3_team_update", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true);
 
-export const TeamSpaceToolkit = Toolkit.make(TeamReadTool, TeamWriteTool, TeamUpdateTool);
+const TeamAskTool = Tool.make("t3_team_ask", {
+  ...shared,
+  description:
+    "Show the team the question this turn ends with. The user or any teammate can answer it from the channel; the answer arrives as this thread's next message. Still write the question in your reply, then end the turn.",
+  parameters: Schema.Struct({
+    question: TeamSpacePostInput.fields.text.annotate({
+      description: "Readable without this thread.",
+    }),
+    options: Schema.Array(
+      Schema.Struct({
+        label: TrimmedNonEmptyString,
+        description: TrimmedNonEmptyString.annotate({ description: "What choosing it means." }),
+      }),
+    ).annotate({ description: "The choices, the one you recommend first. Empty if open." }),
+  }),
+  success: Schema.Struct({ channel: Schema.String }),
+})
+  .annotate(Tool.Title, "Ask the team")
+  .annotate(Tool.Destructive, false);
+
+export const TeamSpaceToolkit = Toolkit.make(
+  TeamReadTool,
+  TeamWriteTool,
+  TeamAskTool,
+  TeamUpdateTool,
+);

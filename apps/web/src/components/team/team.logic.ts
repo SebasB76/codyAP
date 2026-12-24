@@ -76,11 +76,14 @@ export const buildTimeline = (
   const ids = new Set(entries.map((entry) => entry.id));
   const answers = new Map<TeamEntryId, TeamEntry[]>();
   const roots: TeamEntry[] = [];
+  const rootOf = new Map<TeamEntryId, TeamEntryId>();
   for (const entry of entries) {
     if (entry.kind === "work" && entry.replyTo !== null && ids.has(entry.replyTo)) {
-      const known = answers.get(entry.replyTo);
+      const root = rootOf.get(entry.replyTo) ?? entry.replyTo;
+      rootOf.set(entry.id, root);
+      const known = answers.get(root);
       if (known) known.push(entry);
-      else answers.set(entry.replyTo, [entry]);
+      else answers.set(root, [entry]);
     } else roots.push(entry);
   }
   const days: Array<{ key: string; at: string; rows: TeamTimelineRow[] }> = [];
@@ -155,6 +158,35 @@ export const teamKnowledge = (entries: ReadonlyArray<TeamEntry>): TeamKnowledge 
     pullRequests: [...pullRequests.values()].filter(
       ({ pullRequest: { state } }) => state === "open" || state === "draft",
     ),
+  };
+};
+
+export const continuationOf = (entries: ReadonlyArray<TeamEntry>, { id }: TeamEntry) =>
+  entries.find((entry) => entry.kind === "work" && entry.replyTo === id);
+
+export const originOf = (entries: ReadonlyArray<TeamEntry>, { replyTo }: TeamEntry) =>
+  replyTo === null
+    ? undefined
+    : entries.find((entry) => entry.kind === "work" && entry.id === replyTo);
+
+export interface TeamNow {
+  readonly waiting: ReadonlyArray<TeamEntry>;
+  readonly failed: ReadonlyArray<TeamEntry>;
+  readonly working: ReadonlyArray<TeamEntry>;
+  readonly pullRequests: TeamKnowledge["pullRequests"];
+}
+
+export const teamNow = ({ entries, me }: TeamSpaceSnapshot): TeamNow => {
+  const { working, pullRequests } = teamKnowledge(entries);
+  const unattended = (status: TeamEntry["status"]) =>
+    entries
+      .filter((entry) => entry.status === status && continuationOf(entries, entry) === undefined)
+      .toSorted((a, b) => Number(b.author.member === me) - Number(a.author.member === me));
+  return {
+    waiting: unattended("waiting"),
+    failed: unattended("failed"),
+    working: working.filter((entry) => entry.status === "working"),
+    pullRequests,
   };
 };
 

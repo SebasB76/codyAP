@@ -1,6 +1,8 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The team space is its own Node HTTP server.
-import { TeamSpaceError, type TeamSpaceEvent } from "@t3tools/contracts/teamSpace";
+import { type TeamEntry, TeamSpaceError, type TeamSpaceEvent } from "@t3tools/contracts/teamSpace";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
@@ -11,10 +13,31 @@ import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as RpcServer from "effect/rpc/RpcServer";
 import * as NodeHttp from "node:http";
 
-import { CurrentMember, MemberAuth, TEAM_SPACE_PATH, TeamSpaceRpcs } from "./protocol.ts";
+import {
+  CurrentMember,
+  MemberAuth,
+  TEAM_SPACE_PATH,
+  type TeamFavor,
+  type TeamFavorEvent,
+  TeamFavorId,
+  type TeamFavorOutcome,
+  TeamSpaceRpcs,
+} from "./protocol.ts";
+import { answerText } from "./teamQuestions.ts";
 import * as TeamSpaceStore from "./TeamSpaceStore.ts";
 
 const KEEP_ALIVE_EVERY = "1 minute";
+const FAVOR_WITHIN = "2 minutes";
+
+interface AskedFavor {
+  readonly owner: string;
+  readonly event: TeamFavorEvent;
+}
+
+interface PendingFavor {
+  readonly owner: string;
+  readonly outcome: Deferred.Deferred<TeamFavorOutcome>;
+}
 
 const layerMemberAuth = Layer.effect(
   MemberAuth,
@@ -39,6 +62,9 @@ const layerMemberAuth = Layer.effect(
 const layerHandlers = TeamSpaceRpcs.toLayer(
   Effect.gen(function* () {
     const store = yield* TeamSpaceStore.TeamSpaceStore;
+    const random = yield* SecureRandom.SecureRandom;
+    const favors = yield* PubSub.unbounded<AskedFavor>();
+    const pending = new Map<TeamFavorId, PendingFavor>();
     const connections = yield* Ref.make<ReadonlyMap<string, number>>(new Map());
 
     const members = Effect.gen(function* () {
@@ -56,12 +82,41 @@ const layerHandlers = TeamSpaceRpcs.toLayer(
       yield* PubSub.publish(store.changes, { type: "members", members: yield* members });
     });
 
+    const askOwner = Effect.fn("TeamSpaceServer.askOwner")(function* (
+      { author: { member: owner }, thread }: TeamEntry,
+      favor: TeamFavor,
+    ) {
+      const { name: by } = yield* CurrentMember;
+      if (thread === null) {
+        return yield* new TeamSpaceError({
+          reason: "not_found",
+          message: "That entry is not an agent's work.",
+        });
+      }
+      const away = new TeamSpaceError({
+        reason: "member_offline",
+        message: `${owner}'s server is not connected, and the work lives there.`,
+      });
+      if (((yield* Ref.get(connections)).get(owner) ?? 0) === 0) return yield* away;
+      const id = TeamFavorId.make(yield* random.uuidV4());
+      const outcome = yield* Deferred.make<TeamFavorOutcome>();
+      pending.set(id, { owner, outcome });
+      const event: TeamFavorEvent = { type: "favor", id, thread, by, favor };
+      yield* PubSub.publish(favors, { owner, event });
+      const settled = yield* Deferred.await(outcome).pipe(
+        Effect.timeoutOrElse({ duration: FAVOR_WITHIN, orElse: () => Effect.fail(away) }),
+        Effect.ensuring(Effect.sync(() => pending.delete(id))),
+      );
+      return settled.type === "refused" ? yield* settled.error : settled;
+    });
+
     return TeamSpaceRpcs.of({
       subscribe: () =>
         Stream.unwrap(
           Effect.gen(function* () {
             const { name } = yield* CurrentMember;
             const subscription = yield* PubSub.subscribe(store.changes);
+            const asked = yield* PubSub.subscribe(favors);
             yield* Effect.acquireRelease(countConnection(name, 1), () =>
               countConnection(name, -1).pipe(Effect.ignore),
             );
@@ -74,9 +129,16 @@ const layerHandlers = TeamSpaceRpcs.toLayer(
               Stream.mapEffect(() => members),
               Stream.map((current): TeamSpaceEvent => ({ type: "members", members: current })),
             );
+            const ownFavors = Stream.fromSubscription(asked).pipe(
+              Stream.filter(({ owner }) => owner === name),
+              Stream.map(({ event }) => event),
+            );
             return Stream.concat(
               Stream.succeed(snapshot),
-              Stream.merge(Stream.fromSubscription(subscription), keepAlive),
+              Stream.fromSubscription(subscription).pipe(
+                Stream.merge(keepAlive),
+                Stream.merge(ownFavors),
+              ),
             );
           }),
         ),
@@ -87,6 +149,34 @@ const layerHandlers = TeamSpaceRpcs.toLayer(
       remove: ({ id }) => Effect.flatMap(CurrentMember, ({ name }) => store.remove(name, id)),
       reportWork: (input) =>
         Effect.flatMap(CurrentMember, ({ name }) => store.reportWork(name, input)),
+      answer: Effect.fn("TeamSpaceServer.answer")(function* ({ id, requestId, answers }) {
+        const { name } = yield* CurrentMember;
+        const entry = yield* store.entry(id);
+        if (entry.request?.id !== requestId) {
+          return yield* new TeamSpaceError({
+            reason: "already_answered",
+            message: "That question was already answered.",
+          });
+        }
+        yield* askOwner(entry, { type: "answer", requestId, answers });
+        return yield* store.recordAnswer(id, entry.request, {
+          member: name,
+          text: answerText(entry.request.questions, answers),
+        });
+      }),
+      takeOver: Effect.fn("TeamSpaceServer.takeOver")(function* ({ id }) {
+        const settled = yield* askOwner(yield* store.entry(id), { type: "hand-over" });
+        if (settled.type === "handed-over") return settled.handover;
+        return yield* new TeamSpaceError({
+          reason: "internal",
+          message: "The work did not arrive.",
+        });
+      }),
+      settleFavor: Effect.fn("TeamSpaceServer.settleFavor")(function* ({ id, outcome }) {
+        const { name } = yield* CurrentMember;
+        const favor = pending.get(id);
+        if (favor?.owner === name) yield* Deferred.succeed(favor.outcome, outcome);
+      }),
       search: (input) => Effect.map(store.search(input), (entries) => ({ entries })),
     });
   }),

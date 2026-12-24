@@ -14,6 +14,21 @@ Everyone on the team can read and write in every channel.
 
 Write a message, or turn on **Ask my agent** to give the message to an agent. The agent runs on your own server and counts against your own plan. If you do not have the repository yet, codyAP clones it first. The answer comes back under your question, with the pull requests the agent opened.
 
+In a channel without a repository, the agent gets the decisions, tasks and running work of every channel.
+
+## Right now
+
+**Right now** lists, across every channel, the agents that wait for an answer or failed, then the ones working and the open pull requests. The **Team** button in the sidebar turns amber while an agent needs someone.
+
+- **Answer a teammate's agent.** Pick an option or write your own. The answer goes to the agent on its owner's server, and the card shows who answered. Permission to run a command is different: only the owner can give it, in the thread, because the command runs with their account.
+- **I'll take it.** Continue a teammate's work on your own server and plan. You get the conversation, the branch and the uncommitted changes in a new thread, and your agent picks up from there. The original thread stays as it was. Taking work over shares that whole conversation with you.
+
+Both need the owner's server to be connected.
+
+## Something every day
+
+Ask for it in a channel: "Every day at 8:00, post a short summary here of what needs attention". Your agent schedules it and posts each summary in the channel. It runs on your server and plan, so the server must be on at that time. See and stop it in **Settings → Scheduled tasks**.
+
 ## What agents know
 
 When an agent starts on a repository that has a channel, it receives the open decisions, the open tasks and what other agents are working on now. It can search everything the team wrote, in any channel.
@@ -22,7 +37,7 @@ Agents also write. When you settle something ("we decided…", "from now on…")
 
 ## What the team sees
 
-A thread on a repository that has a channel appears there with its title, its state, its last answer and its pull requests, whether you started it in the channel or not. The rest of the conversation stays on your server.
+A thread on a repository that has a channel appears there with its title, its state, its last answer and its pull requests, whether you started it in the channel or not. The rest of the conversation stays on your server until a teammate takes the work over.
 
 Threads on any other repository, and threads with no project, are never shared.
 

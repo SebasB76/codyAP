@@ -13,7 +13,7 @@ import { useEnvironmentConnected } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
-import { type TeamSeenEntries, unreadChannels } from "./team.logic";
+import { teamNow, type TeamSeenEntries, unreadChannels } from "./team.logic";
 
 const SeenEntries = Schema.Record(Schema.String, Schema.String);
 const NOTHING_SEEN: TeamSeenEntries = {};
@@ -41,6 +41,16 @@ export function useUnreadChannels(environmentId: EnvironmentId | null) {
   const [seen] = useLocalStorage(seenKey(environmentId), NOTHING_SEEN, SeenEntries);
   const space = live.data?.space;
   return space ? unreadChannels(space, seen) : new Set<TeamChannelId>();
+}
+
+export function useTeamNeedsSomeone(environmentId: EnvironmentId | null) {
+  const live = useEnvironmentQuery(
+    environmentId === null ? null : serverEnvironment.teamSpaceLive({ environmentId, input: {} }),
+  );
+  const space = live.data?.space;
+  if (!space) return false;
+  const { waiting, failed } = teamNow(space);
+  return waiting.length + failed.length > 0;
 }
 
 export function useMarkChannelSeen(

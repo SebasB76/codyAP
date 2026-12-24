@@ -1,20 +1,31 @@
 import type { TeamEntry } from "@t3tools/contracts/teamSpace";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { ArrowUpRightIcon, CheckIcon, CircleStopIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  ArrowUpRightIcon,
+  CheckIcon,
+  CircleStopIcon,
+  ForwardIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { useConnectedEnvironmentIds } from "../../state/environments";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { textDirection } from "../../textDirection";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button, InlineButton } from "../ui/button";
-import { isLongAnswer } from "./team.logic";
+import { Spinner } from "../ui/spinner";
+import { continuationOf, isLongAnswer, originOf } from "./team.logic";
 import { TeamAgentIcon, teamAuthorName } from "./teamAgents";
 import { useTeamContext } from "./teamContext";
-import { TeamEntryMenu } from "./TeamEntryMenu";
+import { reportFailure, TeamEntryMenu } from "./TeamEntryMenu";
+import { teamFailure } from "./teamErrors";
 import { TeamPullRequestChip } from "./TeamPullRequestLink";
+import { TeamQuestions } from "./TeamQuestions";
 import { TeamTime } from "./TeamTime";
 
 export function TeamWorkStatus({ entry }: { readonly entry: TeamEntry }) {
@@ -101,6 +112,77 @@ function TeamThreadLink({ entry }: { readonly entry: TeamEntry }) {
   );
 }
 
+function TakeOverButton({ entry }: { readonly entry: TeamEntry }) {
+  const gt = useGT();
+  const m = useMessages();
+  const navigate = useNavigate();
+  const { environmentId, me, entries, canWrite } = useTeamContext();
+  const takeOver = useAtomCommand(serverEnvironment.takeOverTeamWork);
+  const [taking, setTaking] = useState(false);
+  if (
+    !canWrite ||
+    entry.author.member === me ||
+    entry.status === "working" ||
+    continuationOf(entries, entry) !== undefined
+  ) {
+    return null;
+  }
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      disabled={taking}
+      onClick={async () => {
+        setTaking(true);
+        const result = await takeOver({ environmentId, input: { id: entry.id } });
+        setTaking(false);
+        if (result._tag === "Success") {
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams({ environmentId, threadId: result.value.threadId }),
+          });
+          return;
+        }
+        reportFailure(gt`Could not take over the work`, teamFailure(result, m));
+      }}
+    >
+      {taking ? <Spinner /> : <ForwardIcon />}
+      {taking ? (
+        <T>Bringing it to your server…</T>
+      ) : (
+        <T context="button, the user continues a teammate's work with their own agent">
+          I'll take it
+        </T>
+      )}
+    </Button>
+  );
+}
+
+function RelatedWork({ entry }: { readonly entry: TeamEntry }) {
+  const { entries, openEntry } = useTeamContext();
+  const origin = originOf(entries, entry);
+  const continuation = continuationOf(entries, entry);
+  if (origin === undefined && continuation === undefined) return null;
+  return (
+    <p className="flex flex-col items-start gap-0.5 px-3 pb-2 text-xs">
+      {origin === undefined ? null : (
+        <InlineButton tone="muted" touchTarget="padded" onClick={() => openEntry(origin)}>
+          <T>
+            Continues <Var>{origin.author.member}</Var>'s work
+          </T>
+        </InlineButton>
+      )}
+      {continuation === undefined ? null : (
+        <InlineButton tone="muted" touchTarget="padded" onClick={() => openEntry(continuation)}>
+          <T>
+            <Var>{continuation.author.member}</Var> took it from here
+          </T>
+        </InlineButton>
+      )}
+    </p>
+  );
+}
+
 export function TeamWorkCard({
   entry,
   onExpand,
@@ -159,10 +241,22 @@ export function TeamWorkCard({
           ) : null}
         </div>
       )}
+      {entry.request === null || entry.request.questions.length === 0 ? null : (
+        <TeamQuestions key={entry.request.id} entry={entry} request={entry.request} />
+      )}
+      {entry.answer === null ? null : (
+        <p dir="auto" className="border-t px-3 py-2 text-xs text-muted-foreground">
+          <T>
+            <Var>{entry.answer.member}</Var> answered: <Var>{entry.answer.text}</Var>
+          </T>
+        </p>
+      )}
+      <RelatedWork entry={entry} />
       <footer className="flex flex-wrap items-center gap-1.5 px-3 pb-2.5">
         {entry.pullRequests.map((pullRequest) => (
           <TeamPullRequestChip key={pullRequest.url} pullRequest={pullRequest} />
         ))}
+        <TakeOverButton entry={entry} />
         <TeamThreadLink entry={entry} />
       </footer>
     </article>

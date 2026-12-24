@@ -97,6 +97,8 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.teamSpaceUpdate]: AuthOrchestrationOperateScope,
   [WS_METHODS.teamSpaceRemove]: AuthOrchestrationOperateScope,
   [WS_METHODS.teamSpaceAskAgent]: AuthOrchestrationOperateScope,
+  [WS_METHODS.teamSpaceAnswer]: AuthOrchestrationOperateScope,
+  [WS_METHODS.teamSpaceTakeOver]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,

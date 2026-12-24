@@ -4,6 +4,8 @@ import {
   TeamEntry,
   TeamEntryId,
   TeamPullRequest,
+  TeamRequest,
+  TeamSpaceAnswerInput,
   TeamSpaceCreateChannelInput,
   TeamSpaceError,
   TeamSpaceEvent,
@@ -12,11 +14,18 @@ import {
   TeamSpaceSearchInput,
   TeamSpaceSearchResult,
   TeamSpaceSubscribeInput,
+  TeamSpaceTakeOverInput,
   TeamSpaceUpdateInput,
   TeamThreadRef,
   TeamWorkStatus,
 } from "@t3tools/contracts/teamSpace";
-import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import {
+  GitRefName,
+  RuntimeRequestId,
+  TrimmedNonEmptyString,
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpImportedMessage } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderUserInputAnswers } from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
@@ -45,13 +54,59 @@ export const TeamSpaceWorkInput = Schema.Struct({
   status: TeamWorkStatus,
   replyTo: Schema.NullOr(TeamEntryId),
   pullRequests: Schema.Array(TeamPullRequest),
+  request: Schema.NullOr(TeamRequest),
 });
 export type TeamSpaceWorkInput = typeof TeamSpaceWorkInput.Type;
+
+export const TeamFavorId = TrimmedNonEmptyString.pipe(Schema.brand("TeamFavorId"));
+export type TeamFavorId = typeof TeamFavorId.Type;
+
+export const TeamFavor = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("answer"),
+    requestId: RuntimeRequestId,
+    answers: ProviderUserInputAnswers,
+  }),
+  Schema.Struct({ type: Schema.Literal("hand-over") }),
+]);
+export type TeamFavor = typeof TeamFavor.Type;
+
+export const TeamFavorEvent = Schema.Struct({
+  type: Schema.Literal("favor"),
+  id: TeamFavorId,
+  thread: TeamThreadRef,
+  by: TrimmedNonEmptyString,
+  favor: TeamFavor,
+});
+export type TeamFavorEvent = typeof TeamFavorEvent.Type;
+
+export const TeamHandover = Schema.Struct({
+  handoffId: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  messages: Schema.Array(OrchestratorMcpImportedMessage),
+  work: Schema.NullOr(
+    Schema.Struct({
+      bundle: Schema.Uint8ArrayFromBase64,
+      branch: Schema.NullOr(GitRefName),
+      tip: TrimmedNonEmptyString,
+      snapshot: TrimmedNonEmptyString,
+      lfs: Schema.Boolean,
+    }),
+  ),
+});
+export type TeamHandover = typeof TeamHandover.Type;
+
+export const TeamFavorOutcome = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("answered") }),
+  Schema.Struct({ type: Schema.Literal("handed-over"), handover: TeamHandover }),
+  Schema.Struct({ type: Schema.Literal("refused"), error: TeamSpaceError }),
+]);
+export type TeamFavorOutcome = typeof TeamFavorOutcome.Type;
 
 export const TeamSpaceRpcs = RpcGroup.make(
   Rpc.make("subscribe", {
     payload: TeamSpaceSubscribeInput,
-    success: TeamSpaceEvent,
+    success: Schema.Union([TeamSpaceEvent, TeamFavorEvent]),
     error: TeamSpaceError,
     stream: true,
   }),
@@ -78,6 +133,21 @@ export const TeamSpaceRpcs = RpcGroup.make(
   Rpc.make("reportWork", {
     payload: TeamSpaceWorkInput,
     success: TeamEntry,
+    error: TeamSpaceError,
+  }),
+  Rpc.make("answer", {
+    payload: TeamSpaceAnswerInput,
+    success: TeamEntry,
+    error: TeamSpaceError,
+  }),
+  Rpc.make("takeOver", {
+    payload: TeamSpaceTakeOverInput,
+    success: TeamHandover,
+    error: TeamSpaceError,
+  }),
+  Rpc.make("settleFavor", {
+    payload: Schema.Struct({ id: TeamFavorId, outcome: TeamFavorOutcome }),
+    success: Schema.Void,
     error: TeamSpaceError,
   }),
   Rpc.make("search", {

@@ -27,6 +27,10 @@ const teamErrorMessage = (error: unknown, resolve: MessageResolver): string => {
       return resolve(msg("Only the person who wrote it can delete it."));
     case "no_model":
       return resolve(msg("Connect Claude or Codex in Settings before asking your agent."));
+    case "member_offline":
+      return resolve(msg("The server where that work lives is not connected."));
+    case "already_answered":
+      return resolve(msg("Someone already answered that question."));
     case "unauthorized":
       return resolve(msg("This server no longer has access to the team space."));
     default:

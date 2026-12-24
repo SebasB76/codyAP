@@ -10,6 +10,7 @@ const nearEnd = (element: HTMLElement) =>
 export function useStickToEnd(startAtEnd: boolean) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const pinned = useRef(startAtEnd);
+  const lastTop = useRef(0);
   const [atEnd, setAtEnd] = useState(true);
   const attach = (element: HTMLDivElement) => {
     scroller.current = element;
@@ -29,8 +30,10 @@ export function useStickToEnd(startAtEnd: boolean) {
     onScroll: () => {
       const element = scroller.current;
       if (element === null) return;
-      pinned.current = nearEnd(element);
-      setAtEnd(pinned.current);
+      const end = nearEnd(element);
+      if (end || element.scrollTop < lastTop.current) pinned.current = end;
+      lastTop.current = element.scrollTop;
+      setAtEnd(end);
     },
     release: () => {
       pinned.current = false;

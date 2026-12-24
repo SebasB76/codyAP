@@ -12,7 +12,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useTeamContext } from "./teamContext";
 import { teamFailure } from "./teamErrors";
 
-const reportFailure = (title: string, description: string | null) => {
+export const reportFailure = (title: string, description: string | null) => {
   if (description === null) return;
   toastManager.add(stackedThreadToast({ type: "error", title, description }));
 };

@@ -5,6 +5,7 @@ import { createContext, use } from "react";
 export interface TeamContextValue {
   readonly environmentId: EnvironmentId;
   readonly me: string;
+  readonly entries: ReadonlyArray<TeamEntry>;
   readonly canWrite: boolean;
   readonly openEntry: (entry: TeamEntry) => void;
 }

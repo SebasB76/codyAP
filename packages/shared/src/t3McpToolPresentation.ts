@@ -463,6 +463,7 @@ const T3_MCP_TOOL_DEFINITIONS = {
   ),
   t3_team_read: tool(["Read", "Reading", "Read", "the team space"], "team-read"),
   t3_team_write: tool(["Save", "Saving", "Saved", "a team note"], "team-write"),
+  t3_team_ask: tool(["Ask", "Asking", "Asked", "the team"], "team-write"),
   t3_team_update: tool(["Update", "Updating", "Updated", "a team note"], "team-update"),
   t3_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   t3_mcp_server_update: tool(

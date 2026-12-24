@@ -142,6 +142,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.teamSpaceUpdate]: "teamSpace",
   [WS_METHODS.teamSpaceRemove]: "teamSpace",
   [WS_METHODS.teamSpaceAskAgent]: "teamSpace",
+  [WS_METHODS.teamSpaceAnswer]: "teamSpace",
+  [WS_METHODS.teamSpaceTakeOver]: "teamSpace",
   [WS_METHODS.scheduledTasksUpsert]: "scheduledTasks",
   [WS_METHODS.scheduledTasksSetEnabled]: "scheduledTasks",
   [WS_METHODS.scheduledTasksDelete]: "scheduledTasks",

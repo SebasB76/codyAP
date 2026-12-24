@@ -20,6 +20,7 @@ import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
+import { openRequest } from "./teamQuestions.ts";
 import * as TeamSpace from "./TeamSpace.ts";
 
 const SETTLE_WINDOW = "400 millis";
@@ -102,15 +103,17 @@ export const layer = Layer.effectDiscard(
           known?.channelId ??
           TeamSpace.channelFollowing(state, Option.getOrUndefined(project)?.repositoryIdentity)?.id;
         if (channelId === undefined) return;
+        const request = yield* openRequest(threads, thread, known);
         yield* team.reportWork({
           channelId,
           agent: thread.providerInstanceId,
           thread: { environmentId, threadId },
           title: thread.title,
           text: status === "working" ? "" : yield* replyOf(thread),
-          status,
+          status: request !== null && status === "done" ? "waiting" : status,
           replyTo: null,
           pullRequests: pullRequestsOf(thread),
+          request,
         });
       },
       (effect, threadId) =>

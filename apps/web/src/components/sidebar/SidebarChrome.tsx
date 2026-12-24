@@ -45,7 +45,7 @@ import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPr
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
 import { useTeamEnvironmentId } from "../team/teamEnvironments";
-import { useUnreadChannels } from "../team/useTeamSpace";
+import { useTeamNeedsSomeone, useUnreadChannels } from "../team/useTeamSpace";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -253,6 +253,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const [hiddenEntries] = useHiddenNavigationEntries();
   const teamEnvironmentId = useTeamEnvironmentId();
   const teamUnread = useUnreadChannels(teamEnvironmentId).size > 0;
+  const teamNeedsSomeone = useTeamNeedsSomeone(teamEnvironmentId);
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -271,7 +272,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   };
   const handleTeamClick = () => {
     closeMobileSidebar();
-    void navigate({ to: "/team" });
+    void navigate({ to: "/team", search: teamNeedsSomeone ? { view: "now" } : {} });
   };
   const handleSettingsClick = () => {
     closeMobileSidebar();
@@ -324,18 +325,23 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               icon={
                 <>
                   <MessagesSquareIcon />
-                  {teamUnread ? (
+                  {teamNeedsSomeone || teamUnread ? (
                     <span
                       aria-hidden
-                      className="absolute right-1 top-1 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+                      className={cn(
+                        "absolute right-1 top-1 size-2 rounded-full ring-2 ring-sidebar",
+                        teamNeedsSomeone ? "bg-warning" : "bg-primary",
+                      )}
                     />
                   ) : null}
                 </>
               }
               label={
-                teamUnread
-                  ? gt`Team, unread messages`
-                  : gt({ context: "sidebar link to the team's channels" })`Team`
+                teamNeedsSomeone
+                  ? gt`Team, an agent needs someone`
+                  : teamUnread
+                    ? gt`Team, unread messages`
+                    : gt({ context: "sidebar link to the team's channels" })`Team`
               }
               onClick={handleTeamClick}
             />

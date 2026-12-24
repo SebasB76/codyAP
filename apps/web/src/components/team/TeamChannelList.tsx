@@ -1,15 +1,56 @@
 import type { TeamChannel, TeamChannelId, TeamMember } from "@t3tools/contracts/teamSpace";
 import { Link } from "@tanstack/react-router";
 import { part, plural, T, useGT } from "gt-react";
-import { BotIcon, HashIcon, PlusIcon } from "lucide-react";
+import { BotIcon, HashIcon, InboxIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "../../lib/utils";
+import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TeamMemberAvatar } from "./TeamAvatar";
 import { useTeamContext } from "./teamContext";
+
+const rowClassName = (active: boolean) =>
+  cn(
+    "flex h-11 items-center gap-2 rounded-(--control-radius) px-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:h-8 md:text-sm",
+    active
+      ? "bg-accent font-medium text-foreground"
+      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+  );
+
+function NowRow({ active, needed }: { readonly active: boolean; readonly needed: number }) {
+  const gt = useGT();
+  const { environmentId } = useTeamContext();
+  return (
+    <Link
+      to="/team"
+      search={{ env: environmentId, view: "now" }}
+      aria-current={active ? "page" : undefined}
+      className={cn(rowClassName(active), needed > 0 && "font-semibold text-foreground")}
+    >
+      <InboxIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />
+      <span className="min-w-0 flex-1 truncate">
+        <T context="team page that shows what is happening">Right now</T>
+      </span>
+      {needed > 0 ? (
+        <Badge
+          variant="warning"
+          aria-label={gt`${plural(
+            { count: needed },
+            {
+              one: part`${{ count: needed }} agent needs someone`,
+              other: part`${{ count: needed }} agents need someone`,
+            },
+          )}`}
+        >
+          {needed}
+        </Badge>
+      ) : null}
+    </Link>
+  );
+}
 
 function ChannelRow({
   channel,
@@ -30,13 +71,7 @@ function ChannelRow({
         to="/team"
         search={{ env: environmentId, channel: channel.name }}
         aria-current={active ? "page" : undefined}
-        className={cn(
-          "flex h-11 items-center gap-2 rounded-(--control-radius) px-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:h-8 md:text-sm",
-          active
-            ? "bg-accent font-medium text-foreground"
-            : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
-          unread && "font-semibold text-foreground",
-        )}
+        className={cn(rowClassName(active), unread && "font-semibold text-foreground")}
       >
         <HashIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />
         <span dir="auto" className="min-w-0 flex-1 truncate">
@@ -95,6 +130,8 @@ export function TeamChannelList({
   channels,
   members,
   activeId,
+  showsNow,
+  needed,
   unread,
   working,
   onNewChannel,
@@ -102,6 +139,8 @@ export function TeamChannelList({
   readonly channels: ReadonlyArray<TeamChannel>;
   readonly members: ReadonlyArray<TeamMember>;
   readonly activeId: TeamChannelId | null;
+  readonly showsNow: boolean;
+  readonly needed: number;
   readonly unread: ReadonlySet<TeamChannelId>;
   readonly working: ReadonlyMap<TeamChannelId, number>;
   readonly onNewChannel: () => void;
@@ -111,6 +150,9 @@ export function TeamChannelList({
   return (
     <ScrollArea className="h-full">
       <nav aria-label={gt`Channels`} className="pb-4">
+        <div className="px-2 pt-3">
+          <NowRow active={showsNow} needed={needed} />
+        </div>
         <ListSection
           title={<T context="team channels">Channels</T>}
           action={

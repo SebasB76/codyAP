@@ -3,11 +3,14 @@ import * as Schema from "effect/Schema";
 import {
   EnvironmentId,
   IsoDateTime,
+  RuntimeRequestId,
   ThreadId,
   TrimmedNonEmptyString,
   TrimmedString,
 } from "./baseSchemas.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { OrchestrationV2UserInputQuestion } from "./orchestrationV2.ts";
+import { ProviderUserInputAnswers } from "./providerPolicy.ts";
 
 export const TEAM_ENTRY_TEXT_MAX = 8_000;
 export const TEAM_CHANNEL_NAME_MAX = 40;
@@ -73,6 +76,15 @@ export const TeamPullRequest = Schema.Struct({
 });
 export type TeamPullRequest = typeof TeamPullRequest.Type;
 
+export const TeamRequest = Schema.Struct({
+  id: RuntimeRequestId,
+  questions: Schema.Array(OrchestrationV2UserInputQuestion),
+});
+export type TeamRequest = typeof TeamRequest.Type;
+
+export const TeamAnswer = Schema.Struct({ member: TrimmedNonEmptyString, text: Schema.String });
+export type TeamAnswer = typeof TeamAnswer.Type;
+
 export const TeamEntry = Schema.Struct({
   id: TeamEntryId,
   channelId: TeamChannelId,
@@ -84,6 +96,8 @@ export const TeamEntry = Schema.Struct({
   thread: Schema.NullOr(TeamThreadRef),
   replyTo: Schema.NullOr(TeamEntryId),
   pullRequests: Schema.Array(TeamPullRequest),
+  request: Schema.NullOr(TeamRequest),
+  answer: Schema.NullOr(TeamAnswer),
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
 });
@@ -154,6 +168,16 @@ export type TeamSpaceAskAgentInput = typeof TeamSpaceAskAgentInput.Type;
 export const TeamSpaceAskAgentResult = Schema.Struct({ threadId: ThreadId });
 export type TeamSpaceAskAgentResult = typeof TeamSpaceAskAgentResult.Type;
 
+export const TeamSpaceAnswerInput = Schema.Struct({
+  id: TeamEntryId,
+  requestId: RuntimeRequestId,
+  answers: ProviderUserInputAnswers,
+});
+export type TeamSpaceAnswerInput = typeof TeamSpaceAnswerInput.Type;
+
+export const TeamSpaceTakeOverInput = Schema.Struct({ id: TeamEntryId });
+export type TeamSpaceTakeOverInput = typeof TeamSpaceTakeOverInput.Type;
+
 export class TeamSpaceError extends Schema.TaggedError<TeamSpaceError>()("TeamSpaceError", {
   reason: Schema.Literals([
     "offline",
@@ -164,6 +188,8 @@ export class TeamSpaceError extends Schema.TaggedError<TeamSpaceError>()("TeamSp
     "not_yours",
     "no_model",
     "launch_failed",
+    "member_offline",
+    "already_answered",
     "internal",
   ]),
   message: Schema.String,

@@ -3103,7 +3103,7 @@ export function makeClaudeQueryOptions(input: {
               }) +
               (input.teamBriefing === undefined
                 ? ""
-                : `\n${input.teamBriefing.instructions}\n- Load the three tools at once with ToolSearch \`select:mcp__t3-code__t3_team_write,mcp__t3-code__t3_team_update,mcp__t3-code__t3_team_read\`.\n\n${input.teamBriefing.notes}\n`) +
+                : `\n${input.teamBriefing.instructions}\n- Load the team tools at once with ToolSearch \`select:mcp__t3-code__t3_team_write,mcp__t3-code__t3_team_ask,mcp__t3-code__t3_team_update,mcp__t3-code__t3_team_read\`.\n\n${input.teamBriefing.notes}\n`) +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
               (browserInstructions ? `\n${CLAUDE_BROWSER_INSTRUCTIONS}\n` : "") +
@@ -16564,7 +16564,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               : { mcpServers: mcpOverrides.mcpServers }),
             browserToolsAvailable: mcpSession?.capabilities?.has("preview") === true,
             deviceToolsAvailable: mcpSession?.capabilities?.has("device") === true,
-            teamBriefing: yield* teamBriefingFor(turnInput.runtimePolicy.cwd),
+            teamBriefing: yield* teamBriefingFor(
+              turnInput.runtimePolicy.cwd,
+              turnInput.appThread.id,
+            ),
             homeWidgetsAvailable: Option.exists(
               yield* Effect.serviceOption(FeatureFlags.FeatureFlags),
               (flags) => flags.homeWidgets,

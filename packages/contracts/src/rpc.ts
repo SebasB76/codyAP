@@ -508,6 +508,7 @@ import {
 import {
   TeamChannel,
   TeamEntry,
+  TeamSpaceAnswerInput,
   TeamSpaceAskAgentInput,
   TeamSpaceAskAgentResult,
   TeamSpaceCreateChannelInput,
@@ -518,6 +519,7 @@ import {
   TeamSpaceSearchInput,
   TeamSpaceSearchResult,
   TeamSpaceSubscribeInput,
+  TeamSpaceTakeOverInput,
   TeamSpaceUpdateInput,
 } from "./teamSpace.ts";
 import {
@@ -746,6 +748,8 @@ export const WS_METHODS = {
   teamSpaceUpdate: "teamSpace.update",
   teamSpaceRemove: "teamSpace.remove",
   teamSpaceAskAgent: "teamSpace.askAgent",
+  teamSpaceAnswer: "teamSpace.answer",
+  teamSpaceTakeOver: "teamSpace.takeOver",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
@@ -2801,6 +2805,18 @@ const WsTeamSpaceAskAgentRpc = Rpc.make(WS_METHODS.teamSpaceAskAgent, {
   error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
 });
 
+const WsTeamSpaceAnswerRpc = Rpc.make(WS_METHODS.teamSpaceAnswer, {
+  payload: TeamSpaceAnswerInput,
+  success: TeamEntry,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceTakeOverRpc = Rpc.make(WS_METHODS.teamSpaceTakeOver, {
+  payload: TeamSpaceTakeOverInput,
+  success: TeamSpaceAskAgentResult,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
 const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   payload: GuestShareCreateInput,
   success: GuestShareCreateResult,
@@ -2973,6 +2989,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsTeamSpaceUpdateRpc,
   WsTeamSpaceRemoveRpc,
   WsTeamSpaceAskAgentRpc,
+  WsTeamSpaceAnswerRpc,
+  WsTeamSpaceTakeOverRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

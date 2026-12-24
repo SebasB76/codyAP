@@ -148,6 +148,7 @@ import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as TeamSpace from "./teamSpace/TeamSpace.ts";
+import * as TeamSpaceFavors from "./teamSpace/TeamSpaceFavors.ts";
 import * as TeamSpaceReports from "./teamSpace/TeamSpaceReports.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
@@ -851,6 +852,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer)),
   TeamSpaceReports.layer,
+  TeamSpaceFavors.layer.pipe(Layer.provide(HandoffGit.layer)),
   ProviderUsageLimitsIngestion.layer,
   layerProviderInstallationRefresh,
   ProviderInstallation.layer,

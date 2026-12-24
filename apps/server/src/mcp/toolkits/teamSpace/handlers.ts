@@ -12,6 +12,7 @@ import * as ThreadManagementService from "../../../orchestration-v2/ThreadManage
 import * as ProjectService from "../../../project/ProjectService.ts";
 import * as TeamSpace from "../../../teamSpace/TeamSpace.ts";
 import { clip } from "../../../teamSpace/teamBriefing.ts";
+import { writtenRequestId } from "../../../teamSpace/teamQuestions.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { TeamSpaceToolkit } from "./tools.ts";
@@ -157,6 +158,43 @@ export const layer = McpToolAccess.toLayer(TeamSpaceToolkit, {
           })
           .pipe(Effect.mapError(toFailure));
         return toNote(space, entry);
+      }),
+    { linkedCallers },
+  ),
+  t3_team_ask: McpToolAccess.writes(
+    ({ question, options }) =>
+      Effect.gen(function* () {
+        const team = yield* TeamSpace.TeamSpace;
+        const threads = yield* ThreadManagementService.ThreadManagementService;
+        const { thread } = yield* McpInvocationContext.McpInvocationContext;
+        const { channels, entries } = yield* readSpace;
+        const entry = entries.find(
+          (candidate) => thread !== undefined && candidate.thread?.threadId === thread.threadId,
+        );
+        const shell =
+          thread === undefined
+            ? null
+            : yield* threads.getThreadShell(thread.threadId).pipe(Effect.orElseSucceed(() => null));
+        if (entry?.thread == null || shell === null || shell.latestRunId === null) {
+          return yield* invalid("The team does not follow this thread. Ask in your reply only.");
+        }
+        yield* team
+          .reportWork({
+            channelId: entry.channelId,
+            agent: shell.providerInstanceId,
+            thread: entry.thread,
+            title: shell.title,
+            text: entry.text,
+            status: "waiting",
+            replyTo: null,
+            pullRequests: entry.pullRequests,
+            request: {
+              id: writtenRequestId(shell.latestRunId),
+              questions: [{ id: "answer", header: "Question", question, options }],
+            },
+          })
+          .pipe(Effect.mapError(toFailure));
+        return { channel: channels.find(({ id }) => id === entry.channelId)?.name ?? "" };
       }),
     { linkedCallers },
   ),

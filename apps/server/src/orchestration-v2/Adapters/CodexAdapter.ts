@@ -9497,7 +9497,10 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               agentFeedback: turnInput.agentFeedback ?? "off",
               browserToolsAvailable: mcpSession?.browserToolsAvailable ?? true,
               deviceToolsAvailable: mcpSession?.capabilities?.has("device") ?? false,
-              teamBriefing: yield* teamBriefingFor(turnInput.runtimePolicy.cwd),
+              teamBriefing: yield* teamBriefingFor(
+                turnInput.runtimePolicy.cwd,
+                turnInput.appThread.id,
+              ),
               homeWidgetsAvailable: Option.exists(
                 yield* Effect.serviceOption(FeatureFlags.FeatureFlags),
                 (flags) => flags.homeWidgets,

@@ -1,4 +1,4 @@
-import type { TeamEntry } from "@t3tools/contracts/teamSpace";
+import type { TeamEntry, TeamPullRequest } from "@t3tools/contracts/teamSpace";
 import { part, plural, T, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon, SignpostIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -19,7 +19,7 @@ const ROW =
 const ROW_TEXT =
   "line-clamp-3 w-full cursor-pointer rounded-sm text-start leading-5 wrap-anywhere outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
-function PanelSection({
+export function PanelSection({
   title,
   count,
   children,
@@ -129,7 +129,7 @@ function PastNotes({
   );
 }
 
-function WorkingRow({ entry }: { readonly entry: TeamEntry }) {
+export function WorkingRow({ entry }: { readonly entry: TeamEntry }) {
   const gt = useGT();
   const { openEntry } = useTeamContext();
   const title = entry.title ?? gt`Untitled thread`;
@@ -150,6 +150,38 @@ function WorkingRow({ entry }: { readonly entry: TeamEntry }) {
         <span className="flex min-w-0 items-center gap-2">
           <Author entry={entry} />
           <TeamWorkStatus entry={entry} />
+        </span>
+      </div>
+    </li>
+  );
+}
+
+export function PullRequestRow({
+  pullRequest,
+  entry,
+}: {
+  readonly pullRequest: TeamPullRequest;
+  readonly entry: TeamEntry;
+}) {
+  const title = pullRequest.title ?? `${pullRequest.repository} #${pullRequest.number}`;
+  return (
+    <li className={ROW}>
+      <span className="flex h-5 w-4 shrink-0 items-center justify-center">
+        <TeamPullRequestIcon state={pullRequest.state} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <a
+          href={pullRequest.url}
+          target="_blank"
+          rel="noreferrer"
+          dir={textDirection(title)}
+          className={ROW_TEXT}
+        >
+          {title}
+        </a>
+        <span className="flex min-w-0 gap-1.5 text-xs text-muted-foreground">
+          <span className="shrink-0 tabular-nums">#{pullRequest.number}</span>
+          <Author entry={entry} />
         </span>
       </div>
     </li>
@@ -227,32 +259,9 @@ export function TeamKnowledgePanel({ entries }: { readonly entries: ReadonlyArra
         {pullRequests.length === 0 ? null : (
           <PanelSection title={<T>Open pull requests</T>} count={pullRequests.length}>
             <ul>
-              {pullRequests.map(({ pullRequest, entry }) => {
-                const title =
-                  pullRequest.title ?? `${pullRequest.repository} #${pullRequest.number}`;
-                return (
-                  <li key={pullRequest.url} className={ROW}>
-                    <span className="flex h-5 w-4 shrink-0 items-center justify-center">
-                      <TeamPullRequestIcon state={pullRequest.state} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <a
-                        href={pullRequest.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        dir={textDirection(title)}
-                        className={ROW_TEXT}
-                      >
-                        {title}
-                      </a>
-                      <span className="flex min-w-0 gap-1.5 text-xs text-muted-foreground">
-                        <span className="shrink-0 tabular-nums">#{pullRequest.number}</span>
-                        <Author entry={entry} />
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
+              {pullRequests.map((row) => (
+                <PullRequestRow key={row.pullRequest.url} {...row} />
+              ))}
             </ul>
           </PanelSection>
         )}
