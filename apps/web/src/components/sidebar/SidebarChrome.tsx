@@ -1,4 +1,10 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  MessagesSquareIcon,
+  SettingsIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -18,7 +24,7 @@ import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import { T3Wordmark } from "../T3Wordmark";
+import { CodyapMark } from "../CodyapMark";
 import {
   resolveEnvironmentIdentificationPillLabel,
   resolveSidebarStageBackdropVariant,
@@ -38,6 +44,8 @@ import {
 import { readPullRequestListPreferences } from "../pullRequest/pullRequestListPreferences";
 import { readIssueListPreferences } from "../issue/issueListPreferences";
 import { IssueGlyph } from "../issue/issuePresentation";
+import { useTeamEnvironmentId } from "../team/teamEnvironments";
+import { useTeamNeedsSomeone, useUnreadChannels } from "../team/useTeamSpace";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
@@ -121,7 +129,7 @@ export function SidebarBrandWidthProbe({
       ref={observeWidth}
     >
       <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
-        <SidebarBrandMark onBackdrop={false} />
+        <SidebarBrandMark />
         {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
       </div>
     </div>
@@ -177,7 +185,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
   const router = useRouter();
   return (
     <Link
-      aria-label={gt`T3 Code home`}
+      aria-label={gt`codyAP home`}
       className={cn(
         "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
         onBackdrop ? "text-white" : "text-foreground",
@@ -190,23 +198,18 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
       }}
       to="/"
     >
-      <SidebarBrandMark onBackdrop={onBackdrop} />
+      <SidebarBrandMark />
     </Link>
   );
 }
 
-function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+function SidebarBrandMark() {
   return (
-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
-      <span
-        className={cn(
-          "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-          onBackdrop ? "text-white/70" : "text-muted-foreground",
-        )}
-      >
-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
-        {"Code"}
+    <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium tracking-tight">
+      <CodyapMark className="size-3.5 shrink-0" aria-hidden />
+      <span className="truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1">
+        {}
+        {"codyAP"}
       </span>
     </span>
   );
@@ -248,6 +251,9 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const pullRequestsSupported = usePullRequestsSupported();
   const issuesSupported = useIssuesSupported();
   const [hiddenEntries] = useHiddenNavigationEntries();
+  const teamEnvironmentId = useTeamEnvironmentId();
+  const teamUnread = useUnreadChannels(teamEnvironmentId).size > 0;
+  const teamNeedsSomeone = useTeamNeedsSomeone(teamEnvironmentId);
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -263,6 +269,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const handleIssuesClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/issues", search: readIssueListPreferences() });
+  };
+  const handleTeamClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/team", search: teamNeedsSomeone ? { view: "now" } : {} });
   };
   const handleSettingsClick = () => {
     closeMobileSidebar();
@@ -310,6 +320,32 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Settings`}
             onClick={handleSettingsClick}
           />
+          {teamEnvironmentId !== null ? (
+            <SidebarUtilityItem
+              icon={
+                <>
+                  <MessagesSquareIcon />
+                  {teamNeedsSomeone || teamUnread ? (
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute right-1 top-1 size-2 rounded-full ring-2 ring-sidebar",
+                        teamNeedsSomeone ? "bg-warning" : "bg-primary",
+                      )}
+                    />
+                  ) : null}
+                </>
+              }
+              label={
+                teamNeedsSomeone
+                  ? gt`Team, an agent needs someone`
+                  : teamUnread
+                    ? gt`Team, unread messages`
+                    : gt({ context: "sidebar link to the team's channels" })`Team`
+              }
+              onClick={handleTeamClick}
+            />
+          ) : null}
           {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
             <SidebarUtilityItem
               icon={<PullRequestGlyph.pullRequest />}

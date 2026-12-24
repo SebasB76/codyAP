@@ -147,6 +147,7 @@ import * as PeerClientPairing from "./peer/PeerClientPairing.ts";
 import * as PeerLinkRequests from "./peer/PeerLinkRequests.ts";
 import * as PeerLinks from "./peer/PeerLinks.ts";
 import * as PeerThreadRelay from "./peer/PeerThreadRelay.ts";
+import * as HandoffGit from "./peer/handoff/HandoffGit.ts";
 import * as ThreadHandoff from "./peer/handoff/ThreadHandoff.ts";
 
 import * as DateTime from "effect/DateTime";
@@ -180,6 +181,9 @@ import * as NativeChildWorkQuery from "./orchestration-v2/NativeChildWorkQuery.t
 import * as ServerConfig from "./config.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
+import * as TeamSpace from "./teamSpace/TeamSpace.ts";
+import { askTeamAgent } from "./teamSpace/askTeamAgent.ts";
+import { takeOverTeamWork } from "./teamSpace/takeOverTeamWork.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ThreadManagementService from "./orchestration-v2/ThreadManagementService.ts";
@@ -3490,6 +3494,7 @@ const layerWsRpc = (
         const providerSessionManager = yield* ProviderSessionManager.ProviderSessionManagerV2;
         const scheduledTasks = yield* ScheduledTasks.ScheduledTaskService;
         const homeWidgets = yield* HomeWidgets.HomeWidgetService;
+        const teamSpace = yield* TeamSpace.TeamSpace;
         const workflows = yield* Workflows.Workflows;
         const workflowDefinitions = yield* WorkflowRuntime.WorkflowDefinitions;
         // The service's messages are built from its own attributes, so they are safe to send.
@@ -4083,6 +4088,16 @@ const layerWsRpc = (
             Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
               Effect.andThen(scheduledTasks.setEnabled(input)),
             ),
+          [WS_METHODS.teamSpaceSubscribe]: (_input) => teamSpace.events,
+          [WS_METHODS.teamSpaceSearch]: (input) =>
+            teamSpace.search(input).pipe(Effect.map((entries) => ({ entries }))),
+          [WS_METHODS.teamSpaceCreateChannel]: (input) => teamSpace.createChannel(input),
+          [WS_METHODS.teamSpacePost]: (input) => teamSpace.post({ ...input, agent: null }),
+          [WS_METHODS.teamSpaceUpdate]: (input) => teamSpace.update(input),
+          [WS_METHODS.teamSpaceRemove]: (input) => teamSpace.remove(input.id),
+          [WS_METHODS.teamSpaceAskAgent]: (input) => askTeamAgent(input),
+          [WS_METHODS.teamSpaceAnswer]: (input) => teamSpace.answer(input),
+          [WS_METHODS.teamSpaceTakeOver]: (input) => takeOverTeamWork(input),
           [WS_METHODS.homeWidgetsSubscribe]: (_input) => homeWidgets.subscribeList(),
           [WS_METHODS.homeWidgetsApplyEdits]: (input) =>
             Effect.annotateCurrentSpan({ "home_widget.id": input.id }).pipe(
@@ -5313,6 +5328,7 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const handoffGit = yield* HandoffGit.HandoffGit;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5363,6 +5379,7 @@ export const layer = Layer.unwrap(
               Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
               Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
               Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              Layer.provide(Layer.succeed(HandoffGit.HandoffGit, handoffGit)),
               Layer.provide(
                 SourceControlDiscovery.layer.pipe(
                   Layer.provide(

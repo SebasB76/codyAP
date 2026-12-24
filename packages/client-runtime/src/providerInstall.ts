@@ -238,12 +238,12 @@ export function managedCodexStatus(
   }
   const version = installation?.installedVersion;
   if (version == null) {
-    return installation?.message ?? resolve(msg("T3 Code downloads and manages Codex for you."));
+    return installation?.message ?? resolve(msg("codyAP downloads and manages Codex for you."));
   }
   return resolve(
     installation?.source === "local"
       ? msg`Using your installed Codex · v${{ version }}.`
-      : msg`Managed by T3 Code · v${{ version }}.`,
+      : msg`Managed by codyAP · v${{ version }}.`,
   );
 }
 

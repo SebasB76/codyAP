@@ -36,6 +36,7 @@ import { mSource, msg, T, useGT, useMessages, Var } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 
 import { GitIcon, JujutsuIcon, type Icon } from "../Icons";
+import { GitHubConnection } from "./GitHubConnection";
 import { IssueTrackerSettings } from "./IssueTrackerSettings";
 import { SourceControlHostSettings } from "./SourceControlHostSettings";
 import { SourceControlAccountSettings } from "./SourceControlAccountSettings";
@@ -515,6 +516,14 @@ export function SourceControlSettingsPanel() {
       return (
         <SettingsSearchTarget id={sourceControlHostSettingsSearchId(item.kind)}>
           <div className="grid gap-6">
+            {item.cliSignIn === true ? (
+              <GitHubConnection
+                key={`cli-sign-in-${environmentId}`}
+                environmentId={environmentId}
+                item={item}
+                onChanged={handleScan}
+              />
+            ) : null}
             {credentials.appSignIn && item.appSignIn === true ? (
               <SourceControlAppSignInSettings
                 key={`sign-in-${environmentId}`}

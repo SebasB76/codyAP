@@ -506,6 +506,23 @@ import {
   HomeWidgetListResult,
 } from "./homeWidget.ts";
 import {
+  TeamChannel,
+  TeamEntry,
+  TeamSpaceAnswerInput,
+  TeamSpaceAskAgentInput,
+  TeamSpaceAskAgentResult,
+  TeamSpaceCreateChannelInput,
+  TeamSpaceError,
+  TeamSpaceEvent,
+  TeamSpacePostInput,
+  TeamSpaceRemoveInput,
+  TeamSpaceSearchInput,
+  TeamSpaceSearchResult,
+  TeamSpaceSubscribeInput,
+  TeamSpaceTakeOverInput,
+  TeamSpaceUpdateInput,
+} from "./teamSpace.ts";
+import {
   SecretRequestAnswerInput,
   SecretRequestError,
   SecretStorePastedInput,
@@ -724,6 +741,15 @@ export const WS_METHODS = {
   homeWidgetsSubscribe: "homeWidgets.subscribe",
   homeWidgetsDelete: "homeWidgets.delete",
   homeWidgetsApplyEdits: "homeWidgets.applyEdits",
+  teamSpaceSubscribe: "teamSpace.subscribe",
+  teamSpaceSearch: "teamSpace.search",
+  teamSpaceCreateChannel: "teamSpace.createChannel",
+  teamSpacePost: "teamSpace.post",
+  teamSpaceUpdate: "teamSpace.update",
+  teamSpaceRemove: "teamSpace.remove",
+  teamSpaceAskAgent: "teamSpace.askAgent",
+  teamSpaceAnswer: "teamSpace.answer",
+  teamSpaceTakeOver: "teamSpace.takeOver",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
@@ -2736,6 +2762,61 @@ const WsHomeWidgetsApplyEditsRpc = Rpc.make(WS_METHODS.homeWidgetsApplyEdits, {
   error: Schema.Union([HomeWidgetError, EnvironmentAuthorizationError]),
 });
 
+const WsTeamSpaceSubscribeRpc = Rpc.make(WS_METHODS.teamSpaceSubscribe, {
+  payload: TeamSpaceSubscribeInput,
+  success: TeamSpaceEvent,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsTeamSpaceSearchRpc = Rpc.make(WS_METHODS.teamSpaceSearch, {
+  payload: TeamSpaceSearchInput,
+  success: TeamSpaceSearchResult,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceCreateChannelRpc = Rpc.make(WS_METHODS.teamSpaceCreateChannel, {
+  payload: TeamSpaceCreateChannelInput,
+  success: TeamChannel,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpacePostRpc = Rpc.make(WS_METHODS.teamSpacePost, {
+  payload: TeamSpacePostInput,
+  success: TeamEntry,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceUpdateRpc = Rpc.make(WS_METHODS.teamSpaceUpdate, {
+  payload: TeamSpaceUpdateInput,
+  success: TeamEntry,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceRemoveRpc = Rpc.make(WS_METHODS.teamSpaceRemove, {
+  payload: TeamSpaceRemoveInput,
+  success: Schema.Void,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceAskAgentRpc = Rpc.make(WS_METHODS.teamSpaceAskAgent, {
+  payload: TeamSpaceAskAgentInput,
+  success: TeamSpaceAskAgentResult,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceAnswerRpc = Rpc.make(WS_METHODS.teamSpaceAnswer, {
+  payload: TeamSpaceAnswerInput,
+  success: TeamEntry,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceTakeOverRpc = Rpc.make(WS_METHODS.teamSpaceTakeOver, {
+  payload: TeamSpaceTakeOverInput,
+  success: TeamSpaceAskAgentResult,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
 const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   payload: GuestShareCreateInput,
   success: GuestShareCreateResult,
@@ -2901,6 +2982,15 @@ export const WsRpcGroup = RpcGroup.make(
   WsHomeWidgetsSubscribeRpc,
   WsHomeWidgetsDeleteRpc,
   WsHomeWidgetsApplyEditsRpc,
+  WsTeamSpaceSubscribeRpc,
+  WsTeamSpaceSearchRpc,
+  WsTeamSpaceCreateChannelRpc,
+  WsTeamSpacePostRpc,
+  WsTeamSpaceUpdateRpc,
+  WsTeamSpaceRemoveRpc,
+  WsTeamSpaceAskAgentRpc,
+  WsTeamSpaceAnswerRpc,
+  WsTeamSpaceTakeOverRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

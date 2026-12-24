@@ -29,6 +29,11 @@ import {
   type UsageSummaryInput,
 } from "@t3tools/contracts/usage";
 import {
+  applyTeamSpaceEvent,
+  EMPTY_TEAM_SPACE_STATE,
+  type TeamSpaceEvent,
+} from "@t3tools/contracts/teamSpace";
+import {
   applyWorkflowRunsUpdate,
   type WorkflowRunsAboutInput,
   type WorkflowRunsSnapshot,
@@ -1746,6 +1751,17 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:home-widgets:live",
       tag: WS_METHODS.homeWidgetsSubscribe,
     }),
+    teamSpaceLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:team-space:live",
+      tag: WS_METHODS.teamSpaceSubscribe,
+      transform: Stream.mapAccum(
+        () => EMPTY_TEAM_SPACE_STATE,
+        (state, event: TeamSpaceEvent) => {
+          const next = applyTeamSpaceEvent(state, event);
+          return [next, [next]] as const;
+        },
+      ),
+    }),
     // A cold transcript scan is measured in seconds, so persist settled daily summaries
     // locally and keep results warm across window switches and revisits. Automatic reads
     // allow the server to reuse a recent superset scan; explicit Refresh forces a fresh scan.
@@ -2113,6 +2129,38 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.homeWidgetsDelete,
       scheduler: configScheduler,
       concurrency: configConcurrency,
+    }),
+    searchTeamSpace: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:search",
+      tag: WS_METHODS.teamSpaceSearch,
+    }),
+    createTeamChannel: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:create-channel",
+      tag: WS_METHODS.teamSpaceCreateChannel,
+    }),
+    postToTeam: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:post",
+      tag: WS_METHODS.teamSpacePost,
+    }),
+    updateTeamEntry: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:update",
+      tag: WS_METHODS.teamSpaceUpdate,
+    }),
+    removeTeamEntry: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:remove",
+      tag: WS_METHODS.teamSpaceRemove,
+    }),
+    askTeamAgent: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:ask-agent",
+      tag: WS_METHODS.teamSpaceAskAgent,
+    }),
+    answerTeamAgent: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:answer",
+      tag: WS_METHODS.teamSpaceAnswer,
+    }),
+    takeOverTeamWork: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:take-over",
+      tag: WS_METHODS.teamSpaceTakeOver,
     }),
     deleteScheduledTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:delete",
