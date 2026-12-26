@@ -2,9 +2,9 @@
 
 ## codyAP web icons
 
-`prod/logo.svg`, `dev/logo.svg` and `nightly/logo.svg` are the source of truth for the codyAP mark. The three differ only in background color. The mark is a "c" that joins a person (the circle) and an agent (the square). It is drawn on a 64-unit grid in steps of 4, so its edges stay sharp at 16 px.
+`prod/logo.svg`, `dev/logo.svg` and `nightly/logo.svg` are the source of truth for the codyAP mark. The three differ only in background color. The mark is the face of Cody, the dog codyAP is named after, as a 40-pixel sprite.
 
-After changing a logo, run `vp run icons:export:web`. It works on any system. It regenerates the favicons, touch icons and manifest icons of each variant, and copies the development set to `apps/web/public`. `apps/web/src/components/CodyapMark.tsx` holds the one-color version the app draws, so change it too.
+After changing a logo, run `vp run icons:export:web`. It works on any system. It regenerates the favicons, touch icons and manifest icons of each variant, and copies the development set to `apps/web/public`. `apps/web/src/components/CodyapMark.tsx` draws `apps/web/src/assets/cody-face.png`, the same face without the background, so change it too. `cody-sitting.png` and `cody-resting.png` in that folder are the full-body sprites; draw them at a whole multiple of their size.
 
 The generated files keep the names they have in T3 Code (`t3-black-web-*`, `blueprint-web-*`, `nightly-web-*`), so upstream changes merge without conflicts.
 

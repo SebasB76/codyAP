@@ -1,8 +1,9 @@
 import type { TeamChannel, TeamEntry } from "@t3tools/contracts/teamSpace";
 import { T, useGT } from "gt-react";
-import { CircleCheckIcon, HashIcon } from "lucide-react";
+import { HashIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import codyResting from "../../assets/cody-resting.png";
 import { InlineButton } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { ScrollArea } from "../ui/scroll-area";
@@ -61,8 +62,14 @@ export function TeamNow({
         {waiting.length + failed.length > 0 ? null : (
           <Empty size="compact" className="flex-none">
             <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <CircleCheckIcon />
+              <EmptyMedia>
+                <img
+                  src={codyResting}
+                  alt=""
+                  width={146}
+                  height={128}
+                  className="mb-3 [image-rendering:pixelated]"
+                />
               </EmptyMedia>
               <EmptyTitle>
                 <T>No agent needs anyone</T>

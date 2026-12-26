@@ -49,6 +49,7 @@ import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-rea
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
+import codySitting from "../../assets/cody-sitting.png";
 import { MOBILE_APP_URL } from "../../branding";
 import { isElectron } from "../../env";
 import { openCommandPalette } from "../../commandPaletteBus";
@@ -336,6 +337,13 @@ export function WelcomePage({
         {isElectron ? <WorkspacePageHeader electron /> : null}
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
           <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-20">
+            <img
+              src={codySitting}
+              alt=""
+              width={82}
+              height={144}
+              className="mb-6 [image-rendering:pixelated]"
+            />
             <AgentsSection
               environmentId={environmentId}
               label={label}

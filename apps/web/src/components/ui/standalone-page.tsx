@@ -24,7 +24,7 @@ export function StandalonePageHeader({
     <>
       <div className="flex items-center justify-between gap-3 text-muted-foreground">
         <span className="flex items-center gap-1.5" role="img" aria-label="codyAP">
-          <CodyapMark className="size-4 shrink-0 text-foreground" aria-hidden />
+          <CodyapMark className="size-6 shrink-0" aria-hidden />
           {}
           <span className="text-lg font-medium tracking-tight text-foreground">codyAP</span>
         </span>

@@ -191,7 +191,7 @@ export function V2LifecycleRow(props: {
     return (
       <WorkLogRow
         data-v2-item-type={item.type}
-        icon={<CodyapMark className="size-4 text-icon-muted" aria-hidden />}
+        icon={<CodyapMark className="size-4" aria-hidden />}
         label={
           item.title ? (
             <T>
