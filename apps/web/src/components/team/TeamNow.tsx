@@ -52,14 +52,14 @@ export function TeamNow({
   readonly channels: ReadonlyArray<TeamChannel>;
 }) {
   const gt = useGT();
-  const { waiting, failed, working, pullRequests } = now;
+  const { waiting, stuck, working, pullRequests } = now;
   return (
     <ScrollArea className="min-h-0 flex-1">
       <section
         aria-label={gt({ context: "team page that shows what is happening" })`Right now`}
         className="mx-auto w-full max-w-(--chat-content-max-width) px-2 pt-4 pb-10"
       >
-        {waiting.length + failed.length > 0 ? null : (
+        {waiting.length + stuck.length > 0 ? null : (
           <Empty size="compact" className="flex-none">
             <EmptyHeader>
               <EmptyMedia>
@@ -86,8 +86,8 @@ export function TeamNow({
           channels={channels}
         />
         <Unattended
-          title={<T context="agents that failed, a section title">Stuck</T>}
-          entries={failed}
+          title={<T context="agents that failed or were cut off, a section title">Stuck</T>}
+          entries={stuck}
           channels={channels}
         />
         {working.length === 0 ? null : (

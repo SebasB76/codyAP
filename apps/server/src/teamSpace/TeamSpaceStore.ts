@@ -320,7 +320,7 @@ const make = Effect.gen(function* () {
           FROM entries
         ) AS entries
         WHERE recency <= ${RECENT_PER_CHANNEL}
-          OR status IN ('open', 'working', 'waiting', 'failed')
+          OR status IN ('open', 'working', 'waiting', 'failed', 'interrupted')
         ORDER BY position
       `.pipe(Effect.flatMap(decodeEntries));
       return { channels: yield* channels, entries: entries.map(toEntry) };

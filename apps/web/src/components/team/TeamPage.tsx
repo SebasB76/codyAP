@@ -299,7 +299,7 @@ function TeamSpaceView({
               members={space.members}
               activeId={channel?.id ?? null}
               showsNow={showsNow}
-              needed={now.waiting.length + now.failed.length}
+              needed={now.waiting.length + now.stuck.length}
               unread={unread}
               working={workingCounts(space.entries)}
               onNewChannel={newChannel}

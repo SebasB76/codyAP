@@ -1,4 +1,4 @@
-import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ThreadShell,
@@ -7,6 +7,7 @@ import {
 import {
   TEAM_ENTRY_TEXT_MAX,
   type TeamPullRequest,
+  type TeamSpaceSnapshot,
   type TeamWorkStatus,
 } from "@t3tools/contracts/teamSpace";
 import { graphemePrefix } from "@t3tools/shared/graphemes";
@@ -45,7 +46,7 @@ const workStatusOf = (thread: OrchestrationV2ThreadShell): TeamWorkStatus | unde
       return "failed";
     case "interrupted":
     case "cancelled":
-      return "stopped";
+      return thread.latestRunStopRequested === true ? "stopped" : "interrupted";
     default:
       return "working";
   }
@@ -59,6 +60,16 @@ const pullRequestsOf = (thread: OrchestrationV2ThreadShell): ReadonlyArray<TeamP
     title: snapshot?.title ?? null,
     state: snapshot === null ? null : snapshot.isDraft ? "draft" : snapshot.state,
   }));
+
+const unfinishedThreads = (
+  { entries }: TeamSpaceSnapshot,
+  environmentId: EnvironmentId,
+): ReadonlyArray<ThreadId> =>
+  entries.flatMap(({ status, thread }) =>
+    thread?.environmentId === environmentId && (status === "working" || status === "waiting")
+      ? [thread.threadId]
+      : [],
+  );
 
 const LOCAL_FILE_LINK =
   /(?<!!)\[([^\]]+)\]\((?:<(?:file:\/\/)?\/[^>]*>|(?:file:\/\/)?\/[^)\s]*)\)/g;
@@ -124,10 +135,20 @@ export const layer = Layer.effectDiscard(
         ),
     );
 
+    const changed = engine.streamDomainEvents.pipe(
+      Stream.filter((event) => REPORTED_EVENTS.has(event.type)),
+      Stream.map((event) => event.threadId),
+    );
+    const unfinishedOnConnect = team.events.pipe(
+      Stream.flatMap((event) =>
+        Stream.fromIterable(
+          event.type === "snapshot" ? unfinishedThreads(event.snapshot, environmentId) : [],
+        ),
+      ),
+    );
+
     yield* forkParked(
-      engine.streamDomainEvents.pipe(
-        Stream.filter((event) => REPORTED_EVENTS.has(event.type)),
-        Stream.map((event) => event.threadId),
+      Stream.merge(changed, unfinishedOnConnect).pipe(
         Stream.groupedWithin(256, SETTLE_WINDOW),
         Stream.runForEach((batch) =>
           Effect.forEach(new Set(batch), report, { discard: true, concurrency: 4 }),

@@ -18,7 +18,7 @@ In a channel without a repository, the agent gets the decisions, tasks and runni
 
 ## Right now
 
-**Right now** lists, across every channel, the agents that wait for an answer or failed, then the ones working and the open pull requests. The **Team** button in the sidebar turns amber while an agent needs someone.
+**Right now** lists, across every channel, the agents that wait for an answer, failed or were cut off, then the ones working and the open pull requests. The **Team** button in the sidebar turns amber while an agent needs someone.
 
 - **Answer a teammate's agent.** Pick an option or write your own. The answer goes to the agent on its owner's server, and the card shows who answered. Permission to run a command is different: only the owner can give it, in the thread, because the command runs with their account.
 - **I'll take it.** Continue a teammate's work on your own server and plan. You get the conversation, the branch and the uncommitted changes in a new thread, and your agent picks up from there. The original thread stays as it was. Taking work over shares that whole conversation with you.
