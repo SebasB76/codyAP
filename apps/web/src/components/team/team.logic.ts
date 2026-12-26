@@ -171,20 +171,22 @@ export const originOf = (entries: ReadonlyArray<TeamEntry>, { replyTo }: TeamEnt
 
 export interface TeamNow {
   readonly waiting: ReadonlyArray<TeamEntry>;
-  readonly failed: ReadonlyArray<TeamEntry>;
+  readonly stuck: ReadonlyArray<TeamEntry>;
   readonly working: ReadonlyArray<TeamEntry>;
   readonly pullRequests: TeamKnowledge["pullRequests"];
 }
 
 export const teamNow = ({ entries, me }: TeamSpaceSnapshot): TeamNow => {
   const { working, pullRequests } = teamKnowledge(entries);
-  const unattended = (status: TeamEntry["status"]) =>
+  const unattended = (...statuses: ReadonlyArray<TeamEntry["status"]>) =>
     entries
-      .filter((entry) => entry.status === status && continuationOf(entries, entry) === undefined)
+      .filter(
+        (entry) => statuses.includes(entry.status) && continuationOf(entries, entry) === undefined,
+      )
       .toSorted((a, b) => Number(b.author.member === me) - Number(a.author.member === me));
   return {
     waiting: unattended("waiting"),
-    failed: unattended("failed"),
+    stuck: unattended("failed", "interrupted"),
     working: working.filter((entry) => entry.status === "working"),
     pullRequests,
   };

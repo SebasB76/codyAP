@@ -7,6 +7,7 @@ import {
   CircleStopIcon,
   ForwardIcon,
   TriangleAlertIcon,
+  UnplugIcon,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -62,6 +63,15 @@ export function TeamWorkStatus({ entry }: { readonly entry: TeamEntry }) {
         <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-destructive-foreground">
           <TriangleAlertIcon aria-hidden className="size-3.5" />
           <T context="agent status">Failed</T>
+        </span>
+      );
+    case "interrupted":
+      return (
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-warning-foreground">
+          <UnplugIcon aria-hidden className="size-3.5" />
+          <T context="agent status, its server went down or it was cut off before it finished">
+            Interrupted
+          </T>
         </span>
       );
     case "stopped":

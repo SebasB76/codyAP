@@ -55,7 +55,14 @@ export type TeamEntryKind = typeof TeamEntryKind.Type;
 
 export const TeamNoteStatus = Schema.Literals(["open", "closed"]);
 export type TeamNoteStatus = typeof TeamNoteStatus.Type;
-export const TeamWorkStatus = Schema.Literals(["working", "waiting", "done", "failed", "stopped"]);
+export const TeamWorkStatus = Schema.Literals([
+  "working",
+  "waiting",
+  "done",
+  "failed",
+  "interrupted",
+  "stopped",
+]);
 export type TeamWorkStatus = typeof TeamWorkStatus.Type;
 
 export const TeamAuthor = Schema.Struct({

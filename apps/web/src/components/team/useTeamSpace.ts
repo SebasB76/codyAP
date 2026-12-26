@@ -49,8 +49,8 @@ export function useTeamNeedsSomeone(environmentId: EnvironmentId | null) {
   );
   const space = live.data?.space;
   if (!space) return false;
-  const { waiting, failed } = teamNow(space);
-  return waiting.length + failed.length > 0;
+  const { waiting, stuck } = teamNow(space);
+  return waiting.length + stuck.length > 0;
 }
 
 export function useMarkChannelSeen(
