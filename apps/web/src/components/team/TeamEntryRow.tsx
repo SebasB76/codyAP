@@ -91,7 +91,6 @@ function NoteLine({ entry, focused }: { readonly entry: TeamEntry; readonly focu
         task ? (
           <span className="flex size-7 items-center justify-center">
             <Checkbox
-              variant="contrast"
               checked={closed}
               disabled={!canWrite}
               aria-label={closed ? gt`Reopen task` : gt`Mark as done`}

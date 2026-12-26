@@ -63,7 +63,6 @@ function NoteRow({ entry }: { readonly entry: TeamEntry }) {
       <span className="flex h-5 w-4 shrink-0 items-center justify-center">
         {entry.kind === "task" ? (
           <Checkbox
-            variant="contrast"
             checked={closed}
             disabled={!canWrite}
             aria-label={closed ? gt`Reopen task` : gt`Mark as done`}
