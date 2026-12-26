@@ -1,6 +1,10 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { SourceControlSignInPrompt } from "@t3tools/contracts/sourceControl";
+import {
+  SourceControlSignInError,
+  type SourceControlProviderKind,
+  type SourceControlSignInPrompt,
+} from "@t3tools/contracts/sourceControl";
 import {
   readHostCredentialSettings,
   type SourceControlAppSignIn,
@@ -8,11 +12,12 @@ import {
 } from "@t3tools/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
+import * as Schema from "effect/Schema";
 import { type M, msg, T, useGT, Var, useMessages } from "gt-react";
 import { CheckIcon, ExternalLinkIcon, CopyIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-import { T3AppIcon } from "~/components/T3AppIcon";
+import { GitHubIcon } from "~/components/Icons";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
@@ -28,7 +33,10 @@ type SignInState =
   | { readonly status: "idle" }
   | { readonly status: "starting" }
   | { readonly status: "waiting"; readonly prompt: SourceControlSignInPrompt }
-  | { readonly status: "failed"; readonly message: string };
+  | { readonly status: "failed"; readonly message: string; readonly interrupted: boolean };
+
+const isSignInError = Schema.is(SourceControlSignInError);
+const isSignInRefusal = (cause: Cause.Cause<unknown>) => isSignInError(Cause.squash(cause));
 
 const failureMessage = (cause: Cause.Cause<unknown>, m: M) => {
   const error = Cause.squash(cause);
@@ -47,7 +55,7 @@ function ExternalLink(props: { readonly href: string; readonly children: ReactNo
 function AppMark(props: { readonly signedIn: boolean }) {
   return (
     <div className="relative size-10 shrink-0">
-      <T3AppIcon className="size-full" />
+      <GitHubIcon className="size-full" aria-hidden />
       {props.signedIn ? (
         <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-success text-white ring-2 ring-card">
           <CheckIcon aria-hidden className="size-2.5" strokeWidth={3} />
@@ -60,7 +68,7 @@ function AppMark(props: { readonly signedIn: boolean }) {
 /** The device code, one cell per character, as GitHub prints it. */
 function DeviceCode(props: { readonly code: string }) {
   return (
-    <div className="flex items-center gap-1 font-mono text-lg font-medium">
+    <div className="flex min-w-0 flex-1 items-center gap-1 font-mono text-lg font-medium">
       <span className="sr-only">{props.code}</span>
       {Array.from(props.code, (char, index) =>
         char === "-" ? (
@@ -71,7 +79,7 @@ function DeviceCode(props: { readonly code: string }) {
           <span
             key={index}
             aria-hidden
-            className="grid h-10 w-8 place-items-center rounded-md border border-border bg-background shadow-xs"
+            className="grid h-10 max-w-8 min-w-0 flex-1 place-items-center sm:w-8 sm:flex-none rounded-md border border-border bg-background shadow-xs"
           >
             {char}
           </span>
@@ -79,6 +87,112 @@ function DeviceCode(props: { readonly code: string }) {
       )}
     </div>
   );
+}
+
+export function SignInCodePrompt({ prompt }: { readonly prompt: SourceControlSignInPrompt }) {
+  const gt = useGT();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
+  const expiryTime = (expiresAt: number) =>
+    formatShortTimestamp(new Date(expiresAt).toISOString(), timestampFormat);
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    timeout: 1500,
+    target: {
+      target: "sign-in code",
+      unavailableMessage: msg("Clipboard API is unavailable while copying sign-in code."),
+      failureMessage: msg("Failed to copy sign-in code to the clipboard."),
+    },
+  });
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 bg-muted/40 px-3 py-4 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-6">
+      <div className="flex items-center gap-2">
+        <DeviceCode code={prompt.userCode} />
+        <Button
+          size="icon-xs"
+          variant="ghost"
+          aria-label={isCopied ? gt`Copied` : gt`Copy code`}
+          onClick={() => copyToClipboard(prompt.userCode, undefined)}
+        >
+          {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+        </Button>
+      </div>
+      <div className="grid gap-2 sm:justify-items-end">
+        <Button
+          size="sm"
+          render={<a href={prompt.verificationUri} target="_blank" rel="noreferrer noopener" />}
+          onClick={() => copyToClipboard(prompt.userCode, undefined)}
+        >
+          <T>Copy code & open GitHub</T>
+          <ExternalLinkIcon aria-hidden className="size-3.5" />
+        </Button>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span aria-hidden className="size-1.5 rounded-full bg-warning" />
+          <T>
+            Waiting for approval · code expires at <Var>{expiryTime(prompt.expiresAt)}</Var>
+          </T>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function useSourceControlSignIn({
+  environmentId,
+  provider,
+  host,
+  onSettled,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly provider: SourceControlProviderKind;
+  readonly host: string;
+  readonly onSettled: () => void;
+}) {
+  const m = useMessages();
+  const permitted = useAtomValue(
+    sourceControlEnvironment.startSignIn.permissionAtom(environmentId),
+  );
+  const start = useAtomCommand(sourceControlEnvironment.startSignIn, { reportFailure: false });
+  const wait = useAtomCommand(sourceControlEnvironment.waitForSignIn, { reportFailure: false });
+  const cancelPending = useAtomCommand(sourceControlEnvironment.cancelSignIn, {
+    reportFailure: false,
+  });
+  const [state, setState] = useState<SignInState>({ status: "idle" });
+  const input = { provider, host };
+
+  const signIn = async () => {
+    setState({ status: "starting" });
+    const started = await start({ environmentId, input });
+    if (started._tag !== "Success") {
+      setState({
+        status: "failed",
+        message: failureMessage(started.cause, m),
+        interrupted: !isSignInRefusal(started.cause),
+      });
+      return;
+    }
+    const prompt = started.value;
+    setState({ status: "waiting", prompt });
+    const finished = await wait({ environmentId, input });
+    // A newer attempt, a cancel, or a sign-out owns the state by now.
+    setState((current) => {
+      if (current.status !== "waiting" || current.prompt !== prompt) return current;
+      return finished._tag === "Success"
+        ? { status: "idle" }
+        : {
+            status: "failed",
+            message: failureMessage(finished.cause, m),
+            interrupted: !isSignInRefusal(finished.cause),
+          };
+    });
+    onSettled();
+  };
+  const reset = () => setState({ status: "idle" });
+  const cancel = () => {
+    reset();
+    void cancelPending({ environmentId, input });
+  };
+
+  return { state, permitted, signIn, cancel, reset };
 }
 
 export function SourceControlAppSignInSettings({
@@ -95,11 +209,7 @@ export function SourceControlAppSignInSettings({
   readonly account: string | null;
   readonly onChanged: () => void;
 }) {
-  const m = useMessages();
   const gt = useGT();
-  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
-  const expiryTime = (expiresAt: number) =>
-    formatShortTimestamp(new Date(expiresAt).toISOString(), timestampFormat);
   const host = appSignIn.hosts[0] ?? "";
   const { signIns, tokens } = useEnvironmentSettings(environmentId, (settings) =>
     readHostCredentialSettings(settings, definition.kind),
@@ -108,48 +218,23 @@ export function SourceControlAppSignInSettings({
   const token = tokens[host];
   // A token read from a secret provider overrides the sign-in like a saved one.
   const tokenOverrides = typeof token === "string" ? token.length > 0 : token !== undefined;
-  const canSignIn = useAtomValue(
-    sourceControlEnvironment.startSignIn.permissionAtom(environmentId),
-  );
-  const start = useAtomCommand(sourceControlEnvironment.startSignIn, { reportFailure: false });
-  const wait = useAtomCommand(sourceControlEnvironment.waitForSignIn, { reportFailure: false });
-  const cancel = useAtomCommand(sourceControlEnvironment.cancelSignIn, { reportFailure: false });
+  const {
+    state,
+    permitted: canSignIn,
+    signIn,
+    cancel,
+    reset,
+  } = useSourceControlSignIn({
+    environmentId,
+    provider: definition.kind,
+    host,
+    onSettled: onChanged,
+  });
   const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
     label: `sign out of ${appSignIn.appName}`,
   });
-  const { copyToClipboard, isCopied } = useCopyToClipboard({
-    timeout: 1500,
-    target: {
-      target: "sign-in code",
-      unavailableMessage: msg("Clipboard API is unavailable while copying sign-in code."),
-      failureMessage: msg("Failed to copy sign-in code to the clipboard."),
-    },
-  });
-  const [state, setState] = useState<SignInState>({ status: "idle" });
-
-  const signIn = async () => {
-    setState({ status: "starting" });
-    const input = { provider: definition.kind, host };
-    const started = await start({ environmentId, input });
-    if (started._tag !== "Success") {
-      setState({ status: "failed", message: failureMessage(started.cause, m) });
-      return;
-    }
-    const prompt = started.value;
-    setState({ status: "waiting", prompt });
-    const finished = await wait({ environmentId, input });
-    // A newer attempt, a cancel, or a sign-out owns the state by now.
-    setState((current) => {
-      if (current.status !== "waiting" || current.prompt !== prompt) return current;
-      return finished._tag === "Success"
-        ? { status: "idle" }
-        : { status: "failed", message: failureMessage(finished.cause, m) };
-    });
-    if (finished._tag === "Success") onChanged();
-  };
-
   const signOut = async () => {
-    setState({ status: "idle" });
+    reset();
     const result = await updateSettings({
       environmentId,
       // Send the whole map; other hosts' redaction markers preserve their sessions.
@@ -193,14 +278,7 @@ export function SourceControlAppSignInSettings({
   } else if (waiting !== null) {
     subtitle = gt`Approve the app on GitHub to finish signing in.`;
     action = (
-      <Button
-        size="xs"
-        variant="ghost"
-        onClick={() => {
-          setState({ status: "idle" });
-          void cancel({ environmentId, input: { provider: definition.kind, host } });
-        }}
-      >
+      <Button size="xs" variant="ghost" onClick={cancel}>
         <T>Cancel</T>
       </Button>
     );
@@ -235,36 +313,8 @@ export function SourceControlAppSignInSettings({
       </div>
 
       {waiting !== null ? (
-        <div className="grid gap-4 border-t border-border bg-muted/40 px-3 py-4 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-6">
-          <div className="flex items-center gap-2">
-            <DeviceCode code={waiting.userCode} />
-            <Button
-              size="icon-xs"
-              variant="ghost"
-              aria-label={isCopied ? gt`Copied` : gt`Copy code`}
-              onClick={() => copyToClipboard(waiting.userCode, undefined)}
-            >
-              {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-            </Button>
-          </div>
-          <div className="grid gap-2 sm:justify-items-end">
-            <Button
-              size="sm"
-              render={
-                <a href={waiting.verificationUri} target="_blank" rel="noreferrer noopener" />
-              }
-              onClick={() => copyToClipboard(waiting.userCode, undefined)}
-            >
-              <T>Copy code & open GitHub</T>
-              <ExternalLinkIcon aria-hidden className="size-3.5" />
-            </Button>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span aria-hidden className="size-1.5 rounded-full bg-warning" />
-              <T>
-                Waiting for approval · code expires at <Var>{expiryTime(waiting.expiresAt)}</Var>
-              </T>
-            </p>
-          </div>
+        <div className="border-t border-border">
+          <SignInCodePrompt prompt={waiting} />
         </div>
       ) : null}
 

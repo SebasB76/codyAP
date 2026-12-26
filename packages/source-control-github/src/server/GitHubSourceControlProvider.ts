@@ -224,6 +224,10 @@ export const makeDiscovery = Effect.gen(function* () {
   const appSignIn = yield* GitHubAppSignIn.GitHubAppSignIn;
   const offerAppSignIn = <A extends SourceControlProviderDiscoveryItem>(item: A): A =>
     appSignIn.enabled ? { ...item, appSignIn: true } : item;
+  const offerCliSignIn = <A extends SourceControlProviderDiscoveryItem>(item: A): A =>
+    !appSignIn.enabled && item.status === "available" && item.auth.status !== "unknown"
+      ? { ...item, cliSignIn: true }
+      : item;
 
   return {
     type: "managed-cli",
@@ -270,7 +274,9 @@ export const makeDiscovery = Effect.gen(function* () {
           ? `the ${appName} sign-in`
           : variable;
       if (tokenSource === null || settings.hosts["github.com"]?.enabled === false) {
-        return offerAppSignIn(cli);
+        return settings.hosts["github.com"]?.enabled === false
+          ? offerAppSignIn(cli)
+          : offerCliSignIn(offerAppSignIn(cli));
       }
       const viewer = yield* api
         .rest({ host: "github.com", operation: "discovery", path: "user" })

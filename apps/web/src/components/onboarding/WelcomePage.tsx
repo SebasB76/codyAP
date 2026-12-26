@@ -49,8 +49,11 @@ import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-rea
 import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
 
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
+import codySitting from "../../assets/cody-sitting.png";
 import { MOBILE_APP_URL } from "../../branding";
 import { isElectron } from "../../env";
+import { openCommandPalette } from "../../commandPaletteBus";
+import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSettings";
 import { useCloudLinkState } from "../../cloud/cloudLinkState";
@@ -94,6 +97,7 @@ import { agentSessionImport } from "../../state/agentSessions";
 import { readProjects, useProjects, waitForProject } from "../../state/entities";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../../state/environments";
 import { managedTelemetryOffMessage, useManagedPolicy } from "../../state/managedPolicy";
+import { useEnvironmentQuery } from "../../state/query";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useProjectScans } from "../../onboarding/useProjectScans";
 import { projectEnvironment } from "../../state/projects";
@@ -103,6 +107,7 @@ import {
   useEnvironmentScope,
   useEnvironmentsWithScope,
 } from "../../state/session";
+import { sourceControlEnvironment } from "../../state/sourceControl";
 import { terminalEnvironment } from "../../state/terminal";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -113,6 +118,7 @@ import {
 import { getProviderSummary } from "@t3tools/client-runtime/provider-status";
 import { AddProviderInstanceDialog } from "../settings/AddProviderInstanceDialog";
 import { useDesktopCliCommand } from "../settings/CliCommandSettingsRow";
+import { GitHubConnection } from "../settings/GitHubConnection";
 import { useTelemetryLockedOffMessage } from "../settings/TelemetrySettings";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -332,12 +338,28 @@ export function WelcomePage({
         {isElectron ? <WorkspacePageHeader electron /> : null}
         <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
           <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pt-12 pb-8 sm:pt-20">
+            <img
+              src={codySitting}
+              alt=""
+              width={82}
+              height={144}
+              className="mb-6 [image-rendering:pixelated]"
+            />
             <AgentsSection
               environmentId={environmentId}
               label={label}
               isPrimary={isPrimary}
               setupInstanceId={setupInstanceId}
               onImportSourceEnabled={() => scans[0]?.refresh()}
+            />
+            <GitHubSection
+              environmentId={environmentId}
+              disabled={isImporting}
+              onClone={() => {
+                void finish().then((finished) => {
+                  if (finished) openCommandPalette({ open: "add-project" });
+                });
+              }}
             />
             {projectsOpen ? (
               <div id={`projects:${environmentId}`}>
@@ -1021,7 +1043,7 @@ function FindProjectsSection({
           </span>
           <span className="block text-xs text-muted-foreground">
             <T>
-              T3 Code can read your <Var>{importSourcesLabel}</Var> session history to find the
+              codyAP can read your <Var>{importSourcesLabel}</Var> session history to find the
               folders you worked in, and their git remotes.
             </T>
           </span>
@@ -1239,6 +1261,46 @@ function ProjectsSection({
       {visibleImportError ? (
         <p className="pt-1 pl-8 text-sm text-destructive">{m(visibleImportError)}</p>
       ) : null}
+    </WelcomeSection>
+  );
+}
+
+function GitHubSection({
+  environmentId,
+  disabled,
+  onClone,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly disabled: boolean;
+  readonly onClone: () => void;
+}) {
+  const gt = useGT();
+  const discovery = useEnvironmentQuery(
+    sourceControlEnvironment.discovery({ environmentId, input: {} }),
+  );
+  const item = discovery.data?.sourceControlProviders.find(
+    (provider) => provider.kind === "github",
+  );
+  useLiveRefresh(
+    () => {
+      if (!discovery.isPending) discovery.refresh();
+    },
+    { key: `welcome-source-control:${environmentId}`, intervalMs: null },
+  );
+  if (item?.cliSignIn !== true) return null;
+  return (
+    <WelcomeSection title={gt`Code`}>
+      <GitHubConnection environmentId={environmentId} item={item} onChanged={discovery.refresh}>
+        <Button
+          className="mt-2 ml-8"
+          size="xs"
+          variant="outline"
+          disabled={disabled}
+          onClick={onClone}
+        >
+          <T>Clone a repository</T>
+        </Button>
+      </GitHubConnection>
     </WelcomeSection>
   );
 }

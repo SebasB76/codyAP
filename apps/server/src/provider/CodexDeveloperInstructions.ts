@@ -1,5 +1,6 @@
 import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
 import type { V2AdditionalContextEntry } from "effect-codex-app-server/schema";
+import type { TeamBriefing } from "../teamSpace/teamBriefing.ts";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 
 import {
@@ -16,6 +17,7 @@ export interface T3CodeToolAvailability {
   readonly device: boolean;
   readonly nativeSubagents?: boolean;
   readonly homeWidgets?: boolean;
+  readonly teamBriefing?: TeamBriefing | undefined;
 }
 
 const normalizeAvailability = (
@@ -61,6 +63,18 @@ export function buildCodexAdditionalContext(
       kind: "application",
       value: buildRuntimeInstructions({ harness: "Codex", ...runtime }),
     },
+    ...(availability.teamBriefing === undefined
+      ? {}
+      : {
+          t3_code_team: {
+            kind: "application" as const,
+            value: availability.teamBriefing.instructions,
+          },
+          t3_code_team_notes: {
+            kind: "untrusted" as const,
+            value: availability.teamBriefing.notes,
+          },
+        }),
     ...(tools ? { t3_code_tools: { kind: "application", value: tools } } : {}),
   };
 }

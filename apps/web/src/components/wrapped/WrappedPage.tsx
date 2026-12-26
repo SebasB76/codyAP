@@ -60,7 +60,7 @@ function Mark({ className }: { readonly className: string }) {
   );
 }
 
-/** The first slide: a sentence, the T3 on its own reflection, and what to do next. */
+/** The first slide: a sentence, Cody on a reflection, and what to do next. */
 function StartSlide({
   title,
   machines,
@@ -119,7 +119,7 @@ function Machine({ env }: { readonly env: EnvironmentWrappedStatus }) {
     ready: null,
     loading: gt`reading…`,
     offline: gt`offline`,
-    outdated: gt`update T3 Code there`,
+    outdated: gt`update codyAP there`,
     denied: gt`no access to its history`,
     failed: gt`could not be read`,
   }[env.status];
@@ -265,7 +265,7 @@ function StartPage({
   return (
     <>
       <StartSlide
-        title={isTooFew ? <T>Not enough prompts.</T> : <T>Your year in T3 Code.</T>}
+        title={isTooFew ? <T>Not enough prompts.</T> : <T>Your year in codyAP.</T>}
         machines={
           <>
             {machines.map((env) => (

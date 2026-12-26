@@ -1560,7 +1560,7 @@ export function SpendSlide({ report, vp }: SlideProps) {
           <Key>
             <Count to={Math.round(spend.totalUsd)} fmt={(n) => format.dollars(n, locale)} />
           </Key>{" "}
-          worth of agents in T3 Code.
+          worth of agents in codyAP.
         </T>
       }
       line={
@@ -1873,7 +1873,7 @@ export function MachinesSlide({ report, vp }: SlideProps) {
             <Key>
               <Var>{format.percent(share, locale)}</Var>
             </Key>{" "}
-            was in T3 Code.
+            was in codyAP.
           </T>
         ) : story === "atLeast" ? (
           <T>
@@ -1907,7 +1907,7 @@ export function MachinesSlide({ report, vp }: SlideProps) {
             <b>
               <Var>{format.dollars(list[0]!.usd, locale)}</Var>
             </b>{" "}
-            of your <Var>{format.dollars(machines.usd, locale)}</Var> in T3 Code.
+            of your <Var>{format.dollars(machines.usd, locale)}</Var> in codyAP.
           </T>
         ) : (
           <T>
@@ -1915,7 +1915,7 @@ export function MachinesSlide({ report, vp }: SlideProps) {
             <b>
               <Var>{format.dollars(spend.recentUsd, locale)}</Var>
             </b>{" "}
-            in T3 Code in the last 30 days.
+            in codyAP in the last 30 days.
           </T>
         )
       }
@@ -2003,10 +2003,10 @@ export function MachinesSlide({ report, vp }: SlideProps) {
                   <div style={{ color: "var(--hg-accent)" }}>
                     {machine.countsOtherTools ? (
                       <T>
-                        <Var>{format.percent(machine.t3Usd / machine.usd, locale)}</Var> in T3 Code
+                        <Var>{format.percent(machine.t3Usd / machine.usd, locale)}</Var> in codyAP
                       </T>
                     ) : (
-                      <T>T3 Code only</T>
+                      <T>codyAP only</T>
                     )}
                   </div>
                 )}
