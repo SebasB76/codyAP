@@ -125,6 +125,8 @@ export const layer = Layer.effectDiscard(
           replyTo: null,
           pullRequests: pullRequestsOf(thread),
           request,
+          specialistId: null,
+          assignedBy: null,
         });
       },
       (effect, threadId) =>

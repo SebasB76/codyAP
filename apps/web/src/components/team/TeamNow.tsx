@@ -1,4 +1,5 @@
-import type { TeamChannel, TeamEntry } from "@t3tools/contracts/teamSpace";
+import type { TeamChannel, TeamEntry, TeamRoutine } from "@t3tools/contracts/teamSpace";
+import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { HashIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -7,9 +8,13 @@ import codyResting from "../../assets/cody-resting.png";
 import { InlineButton } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { ScrollArea } from "../ui/scroll-area";
-import type { TeamNow as TeamNowEntries } from "./team.logic";
+import { neededCount, type TeamNow as TeamNowEntries } from "./team.logic";
+import { TeamApprovalCard } from "./TeamApprovalCard";
 import { useTeamContext } from "./teamContext";
-import { PanelSection, PullRequestRow, WorkingRow } from "./TeamKnowledgePanel";
+import { CustomerRow } from "./TeamCustomers";
+import { NoteRow, PanelSection, PullRequestRow, WorkingRow } from "./TeamKnowledgePanel";
+import { RoutineFailure } from "./TeamRoutines";
+import { SpecialistFace } from "./teamSpecialists";
 import { TeamWorkCard } from "./TeamWorkCard";
 
 const keepPosition = () => {};
@@ -36,11 +41,38 @@ function Unattended({
                 {channels.find(({ id }) => id === entry.channelId)?.name}
               </InlineButton>
             </p>
-            <TeamWorkCard entry={entry} onExpand={keepPosition} />
+            {entry.kind === "approval" ? (
+              <TeamApprovalCard entry={entry} />
+            ) : (
+              <TeamWorkCard entry={entry} onExpand={keepPosition} />
+            )}
           </li>
         ))}
       </ul>
     </PanelSection>
+  );
+}
+
+function FailedRoutineRow({ routine }: { readonly routine: TeamRoutine }) {
+  const { environmentId, specialists } = useTeamContext();
+  const specialist = specialists.find(({ id }) => id === routine.specialistId);
+  if (routine.failure === null || specialist === undefined) return null;
+  return (
+    <li>
+      <Link
+        to="/team"
+        search={{ env: environmentId, view: "specialist", specialist: specialist.handle }}
+        className="flex items-start gap-2.5 rounded-md px-2 py-1.5 text-sm outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <SpecialistFace role={specialist.role} size="sm" />
+        <span className="min-w-0 flex-1">
+          <span dir="auto" className="line-clamp-2 wrap-anywhere">
+            {routine.request}
+          </span>
+          <RoutineFailure failure={routine.failure} />
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -52,14 +84,24 @@ export function TeamNow({
   readonly channels: ReadonlyArray<TeamChannel>;
 }) {
   const gt = useGT();
-  const { waiting, stuck, working, pullRequests } = now;
+  const {
+    mentions,
+    approvals,
+    toSend,
+    dueCustomers,
+    failedRoutines,
+    waiting,
+    stuck,
+    working,
+    pullRequests,
+  } = now;
   return (
     <ScrollArea className="min-h-0 flex-1">
       <section
         aria-label={gt({ context: "team page that shows what is happening" })`Right now`}
         className="mx-auto w-full max-w-(--chat-content-max-width) px-2 pt-4 pb-10"
       >
-        {waiting.length + stuck.length > 0 ? null : (
+        {neededCount(now) > 0 ? null : (
           <Empty size="compact" className="flex-none">
             <EmptyHeader>
               <EmptyMedia>
@@ -72,13 +114,64 @@ export function TeamNow({
                 />
               </EmptyMedia>
               <EmptyTitle>
-                <T>No agent needs anyone</T>
+                <T>Nothing needs you now</T>
               </EmptyTitle>
               <EmptyDescription>
-                <T>When an agent has a question or gets stuck, it shows up here for the team.</T>
+                <T>
+                  Approvals, questions and the next steps with customers show up here for the team.
+                </T>
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
+        )}
+        <Unattended
+          title={<T context="things an agent prepared, a section title">To approve</T>}
+          entries={approvals}
+          channels={channels}
+        />
+        <Unattended
+          title={<T context="approved messages nobody sent yet, a section title">Ready to send</T>}
+          entries={toSend}
+          channels={channels}
+        />
+        {mentions.length === 0 ? null : (
+          <PanelSection
+            title={<T context="messages that mention the user, a section title">For you</T>}
+            count={mentions.length}
+          >
+            <ul>
+              {mentions.map((entry) => (
+                <NoteRow
+                  key={entry.id}
+                  entry={entry}
+                  place={channels.find(({ id }) => id === entry.channelId)?.name}
+                />
+              ))}
+            </ul>
+          </PanelSection>
+        )}
+        {dueCustomers.length === 0 ? null : (
+          <PanelSection
+            title={
+              <T context="customers whose next step is due, a section title">Customers today</T>
+            }
+            count={dueCustomers.length}
+          >
+            <ul>
+              {dueCustomers.map((customer) => (
+                <CustomerRow key={customer.id} customer={customer} showsChannel />
+              ))}
+            </ul>
+          </PanelSection>
+        )}
+        {failedRoutines.length === 0 ? null : (
+          <PanelSection title={<T>Routines that did not start</T>} count={failedRoutines.length}>
+            <ul>
+              {failedRoutines.map((routine) => (
+                <FailedRoutineRow key={routine.id} routine={routine} />
+              ))}
+            </ul>
+          </PanelSection>
         )}
         <Unattended
           title={<T context="agents that asked something, a section title">Need an answer</T>}

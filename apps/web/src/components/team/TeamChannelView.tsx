@@ -44,8 +44,11 @@ export function TeamChannelView({
   ).length;
   useMarkChannelSeen(environmentId, channel.id, latestAt);
 
-  const start = (mode: TeamComposerMode) => {
-    changeTeamDraft(teamDraftKey(environmentId, channel.id), () => ({ mode }));
+  const start = (mode: TeamComposerMode | null, text?: string) => {
+    changeTeamDraft(teamDraftKey(environmentId, channel.id), () => ({
+      mode,
+      ...(text === undefined ? {} : { text }),
+    }));
     input.current?.focus();
   };
 

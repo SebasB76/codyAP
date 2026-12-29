@@ -3255,7 +3255,7 @@ export function makeClaudeQueryOptions(input: {
               }) +
               (input.teamBriefing === undefined
                 ? ""
-                : `\n${input.teamBriefing.instructions}\n- Load the team tools at once with ToolSearch \`select:mcp__t3-code__t3_team_write,mcp__t3-code__t3_team_ask,mcp__t3-code__t3_team_update,mcp__t3-code__t3_team_read\`.\n\n${input.teamBriefing.notes}\n`) +
+                : `\n${input.teamBriefing.instructions}\n- Load the team tools at once with ToolSearch \`select:mcp__t3-code__t3_team_write,mcp__t3-code__t3_team_ask,mcp__t3-code__t3_team_update,mcp__t3-code__t3_team_read,mcp__t3-code__t3_team_customers,mcp__t3-code__t3_team_save_customer,mcp__t3-code__t3_team_request_approval,mcp__t3-code__t3_team_assign\`.\n\n${input.teamBriefing.notes}\n`) +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
               (browserInstructions ? `\n${CLAUDE_BROWSER_INSTRUCTIONS}\n` : "") +

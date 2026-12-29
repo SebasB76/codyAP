@@ -29,6 +29,7 @@ export type ThreadActionMenuId =
   | "organize"
   | "hand-off"
   | "share-guest"
+  | "bring-teammate"
   | "move-workspace"
   | "continue-elsewhere"
   | "copy"
@@ -137,6 +138,7 @@ export interface ThreadActionMenuState {
   readonly snoozePresets: ReadonlyArray<SnoozePreset>;
   /** Guest links need their own grant, so the caller checks it instead of `canOperate`. */
   readonly canShareWithGuest?: boolean;
+  readonly canBringTeammate?: boolean;
   /** The thread's machine offers links, this client may move threads, and no move is under way. */
   readonly canContinueElsewhere?: boolean;
   readonly canMoveWorkspace?: boolean;
@@ -502,6 +504,9 @@ export function buildSidebarThreadMenuItems(
             },
           ]
         : []),
+      ...(state.canBringTeammate
+        ? [{ id: "bring-teammate" as const, label: resolve(msg("Bring in a teammate…")) }]
+        : []),
       ...submenuOrSingle(
         {
           id: "hand-off",
@@ -629,6 +634,15 @@ export function buildThreadActionMenuItems(
       : []),
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]
+      : []),
+    ...(state.canBringTeammate
+      ? [
+          {
+            id: "bring-teammate" as const,
+            label: resolve(msg("Bring in a teammate…")),
+            icon: "user-plus",
+          },
+        ]
       : []),
     ...(state.canMoveWorkspace
       ? [

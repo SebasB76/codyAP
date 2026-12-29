@@ -24,6 +24,7 @@ import {
   TeamSpaceRpcs,
 } from "./protocol.ts";
 import { answerText } from "./teamQuestions.ts";
+import * as TeamCatalogStore from "./TeamCatalogStore.ts";
 import * as TeamSpaceStore from "./TeamSpaceStore.ts";
 
 const KEEP_ALIVE_EVERY = "1 minute";
@@ -62,6 +63,9 @@ const layerMemberAuth = Layer.effect(
 const layerHandlers = TeamSpaceRpcs.toLayer(
   Effect.gen(function* () {
     const store = yield* TeamSpaceStore.TeamSpaceStore;
+    const catalog = yield* TeamCatalogStore.TeamCatalogStore;
+    const asMember = <A, E, R>(use: (name: string) => Effect.Effect<A, E, R>) =>
+      Effect.flatMap(CurrentMember, ({ name }) => use(name));
     const random = yield* SecureRandom.SecureRandom;
     const favors = yield* PubSub.unbounded<AskedFavor>();
     const pending = new Map<TeamFavorId, PendingFavor>();
@@ -122,7 +126,12 @@ const layerHandlers = TeamSpaceRpcs.toLayer(
             );
             const snapshot: TeamSpaceEvent = {
               type: "snapshot",
-              snapshot: { me: name, members: yield* members, ...(yield* store.read) },
+              snapshot: {
+                me: name,
+                members: yield* members,
+                ...(yield* store.read),
+                ...(yield* catalog.read),
+              },
             };
             const keepAlive = Stream.tick(KEEP_ALIVE_EVERY).pipe(
               Stream.drop(1),
@@ -142,13 +151,26 @@ const layerHandlers = TeamSpaceRpcs.toLayer(
             );
           }),
         ),
-      createChannel: (input) =>
-        Effect.flatMap(CurrentMember, ({ name }) => store.createChannel(name, input)),
-      post: (input) => Effect.flatMap(CurrentMember, ({ name }) => store.post(name, input)),
+      createChannel: (input) => asMember((name) => store.createChannel(name, input)),
+      post: (input) => asMember((name) => store.post(name, input)),
       update: (input) => store.update(input),
-      remove: ({ id }) => Effect.flatMap(CurrentMember, ({ name }) => store.remove(name, id)),
-      reportWork: (input) =>
-        Effect.flatMap(CurrentMember, ({ name }) => store.reportWork(name, input)),
+      remove: ({ id }) => asMember((name) => store.remove(name, id)),
+      reportWork: (input) => asMember((name) => store.reportWork(name, input)),
+      reply: (input) => asMember((name) => store.reply(name, input)),
+      requestApproval: (input) => asMember((name) => store.requestApproval(name, input)),
+      decide: (input) => asMember((name) => store.decide(name, input)),
+      markSent: ({ id }) => asMember((name) => store.markSent(name, id)),
+      settleDeliveries: ({ ids }) => asMember((name) => store.settleDeliveries(name, ids)),
+      saveSpecialist: (input) => catalog.saveSpecialist(input),
+      removeSpecialist: ({ id }) => catalog.removeSpecialist(id),
+      saveRoutine: (input) => asMember((name) => catalog.saveRoutine(name, input)),
+      removeRoutine: ({ id }) => catalog.removeRoutine(id),
+      claimRoutine: (input) => asMember((name) => catalog.claimRoutine(name, input)),
+      failRoutine: (input) => asMember((name) => catalog.failRoutine(name, input)),
+      saveCustomer: (input) => asMember((name) => catalog.saveCustomer(name, input)),
+      removeCustomer: ({ id }) => catalog.removeCustomer(id),
+      upload: (input) => asMember((name) => catalog.upload(name, input)),
+      download: ({ id }) => catalog.download(id),
       answer: Effect.fn("TeamSpaceServer.answer")(function* ({ id, requestId, answers }) {
         const { name } = yield* CurrentMember;
         const entry = yield* store.entry(id);

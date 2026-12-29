@@ -1,16 +1,17 @@
 import type { TeamEntry } from "@t3tools/contracts/teamSpace";
-import { T, useGT, useMessages } from "gt-react";
-import { SignpostIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
+import { BrainIcon, SignpostIcon, TargetIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "../../lib/utils";
 import ChatMarkdown from "../ChatMarkdown";
 import { Checkbox } from "../ui/checkbox";
 import type { TeamTimelineRow } from "./team.logic";
-import { teamAuthorName } from "./teamAgents";
-import { TeamAuthorAvatar } from "./TeamAvatar";
+import { TeamApprovalCard } from "./TeamApprovalCard";
+import { TeamAuthorAvatar, TeamAuthorName } from "./TeamAuthor";
 import { useTeamContext } from "./teamContext";
 import { TeamEntryMenu, useTeamEntryActions } from "./TeamEntryMenu";
+import { TeamFiles } from "./TeamFiles";
 import { TeamTime } from "./TeamTime";
 import { TeamWorkCard } from "./TeamWorkCard";
 
@@ -55,31 +56,69 @@ function MessageLine({
   readonly startsGroup: boolean;
   readonly focused: boolean;
 }) {
-  const m = useMessages();
-  const { me } = useTeamContext();
   return (
     <EntryLine
       entry={entry}
       focused={focused}
-      gutter={startsGroup ? <TeamAuthorAvatar author={entry.author} /> : null}
+      gutter={startsGroup ? <TeamAuthorAvatar entry={entry} /> : null}
     >
       {startsGroup ? (
         <p className="flex min-w-0 items-baseline gap-2 text-sm">
           <span dir="auto" className="truncate font-semibold">
-            {teamAuthorName(entry.author, me, m)}
+            <TeamAuthorName entry={entry} />
           </span>
           <TeamTime at={entry.createdAt} />
         </p>
       ) : null}
       <ChatMarkdown text={entry.text} cwd={undefined} lineBreaks />
+      <TeamFiles files={entry.files} />
     </EntryLine>
   );
 }
 
+function NoteIcon({ kind }: { readonly kind: TeamEntry["kind"] }) {
+  const Icon = kind === "goal" ? TargetIcon : kind === "memory" ? BrainIcon : SignpostIcon;
+  return <Icon aria-hidden className="size-4" />;
+}
+
+function NoteLabel({
+  kind,
+  closed,
+}: {
+  readonly kind: TeamEntry["kind"];
+  readonly closed: boolean;
+}) {
+  switch (kind) {
+    case "task":
+      return closed ? (
+        <T context="label of a finished task">Task done</T>
+      ) : (
+        <T context="label of a to-do item">Task</T>
+      );
+    case "goal":
+      return closed ? (
+        <T context="label of a goal the team reached">Goal reached</T>
+      ) : (
+        <T context="label of a goal the team works toward">Goal</T>
+      );
+    case "memory":
+      return closed ? (
+        <T context="label of something a specialist no longer has to remember">Forgotten</T>
+      ) : (
+        <T context="label of something a specialist will remember next time">Will remember</T>
+      );
+    default:
+      return closed ? (
+        <T context="label of a team decision that was dropped">Decision, no longer applies</T>
+      ) : (
+        <T context="label of a team decision">Decision</T>
+      );
+  }
+}
+
 function NoteLine({ entry, focused }: { readonly entry: TeamEntry; readonly focused: boolean }) {
   const gt = useGT();
-  const m = useMessages();
-  const { me, canWrite } = useTeamContext();
+  const { canWrite } = useTeamContext();
   const { setOpen } = useTeamEntryActions(entry);
   const closed = entry.status === "closed";
   const task = entry.kind === "task";
@@ -104,38 +143,29 @@ function NoteLine({ entry, focused }: { readonly entry: TeamEntry; readonly focu
               closed ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary",
             )}
           >
-            <SignpostIcon aria-hidden className="size-4" />
+            <NoteIcon kind={entry.kind} />
           </span>
         )
       }
     >
       <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
         <span className={cn("font-semibold", !closed && !task && "text-primary")}>
-          {task ? (
-            closed ? (
-              <T context="label of a finished task">Task done</T>
-            ) : (
-              <T context="label of a to-do item">Task</T>
-            )
-          ) : closed ? (
-            <T context="label of a team decision that was dropped">Decision, no longer applies</T>
-          ) : (
-            <T context="label of a team decision">Decision</T>
-          )}
+          <NoteLabel kind={entry.kind} closed={closed} />
         </span>
         <span dir="auto" className="min-w-0 truncate">
-          {teamAuthorName(entry.author, me, m)}
+          <TeamAuthorName entry={entry} />
         </span>
         <TeamTime at={entry.createdAt} />
       </p>
       <div className={cn("font-medium", closed && "line-through opacity-60")}>
         <ChatMarkdown text={entry.text} cwd={undefined} lineBreaks />
       </div>
+      <TeamFiles files={entry.files} />
     </EntryLine>
   );
 }
 
-function WorkLine({
+function CardLine({
   entry,
   focused,
   onExpand,
@@ -149,10 +179,16 @@ function WorkLine({
       ref={focused ? revealRow : undefined}
       className={cn("rounded-lg py-1 ps-3 pe-3 sm:ps-13", focused && FOCUSED)}
     >
-      <TeamWorkCard entry={entry} onExpand={onExpand} />
+      {entry.kind === "approval" ? (
+        <TeamApprovalCard entry={entry} />
+      ) : (
+        <TeamWorkCard entry={entry} onExpand={onExpand} />
+      )}
     </div>
   );
 }
+
+const isCard = ({ kind }: TeamEntry) => kind === "work" || kind === "approval";
 
 export function TeamEntryRow({
   row,
@@ -163,25 +199,31 @@ export function TeamEntryRow({
   readonly focusId: string | undefined;
   readonly onExpand: () => void;
 }) {
-  const { entry, work, startsGroup } = row;
+  const { entry, under, startsGroup } = row;
   const focused = entry.id === focusId;
   return (
     <li className={cn(startsGroup && "mt-2")}>
-      {entry.kind === "work" ? (
-        <WorkLine entry={entry} focused={focused} onExpand={onExpand} />
+      {isCard(entry) ? (
+        <CardLine entry={entry} focused={focused} onExpand={onExpand} />
       ) : entry.kind === "message" ? (
         <MessageLine entry={entry} startsGroup={startsGroup} focused={focused} />
       ) : (
         <NoteLine entry={entry} focused={focused} />
       )}
-      {work.map((answer) => (
-        <WorkLine
-          key={answer.id}
-          entry={answer}
-          focused={answer.id === focusId}
-          onExpand={onExpand}
-        />
-      ))}
+      {under.map((nested) =>
+        isCard(nested) ? (
+          <CardLine
+            key={nested.id}
+            entry={nested}
+            focused={nested.id === focusId}
+            onExpand={onExpand}
+          />
+        ) : (
+          <div key={nested.id} className="sm:ps-10">
+            <NoteLine entry={nested} focused={nested.id === focusId} />
+          </div>
+        ),
+      )}
     </li>
   );
 }

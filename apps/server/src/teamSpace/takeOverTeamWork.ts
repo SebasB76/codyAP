@@ -110,6 +110,8 @@ export const takeOverTeamWork = Effect.fn("takeOverTeamWork")(function* ({
         replyTo: entry.id,
         pullRequests: entry.pullRequests,
         request: null,
+        specialistId: entry.specialistId,
+        assignedBy: null,
       })
       .pipe(Effect.catch((cause) => Effect.logWarning("the team was not told", { cause })));
     return { threadId: ThreadId.make(threadId) };

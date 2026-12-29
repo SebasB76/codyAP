@@ -54,8 +54,10 @@ export function TeamEntryMenu({
   const { me, canWrite } = useTeamContext();
   const { setOpen, remove } = useTeamEntryActions(entry);
   const open = entry.status === "open";
-  const note = entry.kind === "decision" || entry.kind === "task";
-  const mine = entry.author.member === me;
+  const { kind } = entry;
+  const finishes = kind === "task" || kind === "goal";
+  const note = finishes || kind === "decision" || kind === "memory";
+  const mine = entry.author.member === me && kind !== "approval";
   if (!canWrite || (!note && !mine)) return null;
   return (
     <div
@@ -80,11 +82,11 @@ export function TeamEntryMenu({
           {note ? (
             <MenuItem onClick={() => void setOpen(!open)}>
               {open ? <CheckIcon /> : <RotateCcwIcon />}
-              {entry.kind === "task" ? (
+              {finishes ? (
                 open ? (
                   <T context="menu action on a task">Mark as done</T>
                 ) : (
-                  <T context="menu action on a finished task">Reopen task</T>
+                  <T context="menu action on a finished goal or task">Reopen</T>
                 )
               ) : open ? (
                 <T context="menu action on a team decision">No longer applies</T>

@@ -1,7 +1,12 @@
-import type { TeamChannel, TeamChannelId, TeamMember } from "@t3tools/contracts/teamSpace";
+import type {
+  TeamChannel,
+  TeamChannelId,
+  TeamMember,
+  TeamSpecialist,
+} from "@t3tools/contracts/teamSpace";
 import { Link } from "@tanstack/react-router";
-import { part, plural, T, useGT } from "gt-react";
-import { BotIcon, HashIcon, InboxIcon, PlusIcon } from "lucide-react";
+import { part, plural, T, useGT, useMessages } from "gt-react";
+import { BotIcon, HashIcon, InboxIcon, PlusIcon, StoreIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "../../lib/utils";
@@ -11,6 +16,8 @@ import { ScrollArea } from "../ui/scroll-area";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { TeamMemberAvatar } from "./TeamAvatar";
 import { useTeamContext } from "./teamContext";
+import type { TeamSearch } from "./TeamPage";
+import { SpecialistFace, specialistLabel } from "./teamSpecialists";
 
 const rowClassName = (active: boolean) =>
   cn(
@@ -40,8 +47,8 @@ function NowRow({ active, needed }: { readonly active: boolean; readonly needed:
           aria-label={gt`${plural(
             { count: needed },
             {
-              one: part`${{ count: needed }} agent needs someone`,
-              other: part`${{ count: needed }} agents need someone`,
+              one: part`${{ count: needed }} thing needs someone`,
+              other: part`${{ count: needed }} things need someone`,
             },
           )}`}
         >
@@ -49,6 +56,69 @@ function NowRow({ active, needed }: { readonly active: boolean; readonly needed:
         </Badge>
       ) : null}
     </Link>
+  );
+}
+
+function CustomersRow({ active }: { readonly active: boolean }) {
+  const { environmentId, customers } = useTeamContext();
+  return (
+    <Link
+      to="/team"
+      search={{ env: environmentId, view: "customers" }}
+      aria-current={active ? "page" : undefined}
+      className={rowClassName(active)}
+    >
+      <StoreIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />
+      <span className="min-w-0 flex-1 truncate">
+        <T>Customers</T>
+      </span>
+      {customers.length === 0 ? null : (
+        <span className="text-xs tabular-nums">{customers.length}</span>
+      )}
+    </Link>
+  );
+}
+
+function SpecialistRow({
+  specialist,
+  active,
+}: {
+  readonly specialist: TeamSpecialist;
+  readonly active: boolean;
+}) {
+  const m = useMessages();
+  const { environmentId, entries } = useTeamContext();
+  const working = entries.some(
+    ({ kind, status, specialistId }) =>
+      kind === "work" && status === "working" && specialistId === specialist.id,
+  );
+  return (
+    <li>
+      <Link
+        to="/team"
+        search={{ env: environmentId, view: "specialist", specialist: specialist.handle }}
+        aria-current={active ? "page" : undefined}
+        className={rowClassName(active)}
+      >
+        <SpecialistFace role={specialist.role} size="sm" resting={!specialist.active} />
+        <span dir="auto" className="min-w-0 flex-1 truncate">
+          {specialistLabel(specialist, m)}
+        </span>
+        {working ? (
+          <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-info-foreground">
+            <span
+              aria-hidden
+              className="size-1.5 rounded-full bg-current motion-safe:animate-status-pulse"
+            />
+            <T context="agent status">Working</T>
+          </span>
+        ) : specialist.active ? null : (
+          <span className="shrink-0 text-xs">
+            <T context="a specialist that only answers when called">Off</T>
+          </span>
+        )}
+      </Link>
+    </li>
   );
 }
 
@@ -130,7 +200,8 @@ export function TeamChannelList({
   channels,
   members,
   activeId,
-  showsNow,
+  view,
+  specialist,
   needed,
   unread,
   working,
@@ -139,19 +210,21 @@ export function TeamChannelList({
   readonly channels: ReadonlyArray<TeamChannel>;
   readonly members: ReadonlyArray<TeamMember>;
   readonly activeId: TeamChannelId | null;
-  readonly showsNow: boolean;
+  readonly view: TeamSearch["view"];
+  readonly specialist: string | undefined;
   readonly needed: number;
   readonly unread: ReadonlySet<TeamChannelId>;
   readonly working: ReadonlyMap<TeamChannelId, number>;
   readonly onNewChannel: () => void;
 }) {
   const gt = useGT();
-  const { me, canWrite } = useTeamContext();
+  const { environmentId, me, canWrite, specialists } = useTeamContext();
   return (
     <ScrollArea className="h-full">
       <nav aria-label={gt`Channels`} className="pb-4">
         <div className="px-2 pt-3">
-          <NowRow active={showsNow} needed={needed} />
+          <NowRow active={view === "now"} needed={needed} />
+          <CustomersRow active={view === "customers"} />
         </div>
         <ListSection
           title={<T context="team channels">Channels</T>}
@@ -192,6 +265,32 @@ export function TeamChannelList({
               </p>
             </li>
           ) : null}
+        </ListSection>
+        <ListSection
+          title={<T context="the team's agents, each with a role">Specialists</T>}
+          action={
+            <SharedTooltipTrigger
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`New specialist`}
+                  render={<Link to="/team" search={{ env: environmentId, view: "specialist" }} />}
+                />
+              }
+              label={gt`New specialist`}
+            >
+              <PlusIcon />
+            </SharedTooltipTrigger>
+          }
+        >
+          {specialists.map((one) => (
+            <SpecialistRow
+              key={one.id}
+              specialist={one}
+              active={view === "specialist" && one.handle === specialist}
+            />
+          ))}
         </ListSection>
         <ListSection title={<T context="people in the team">People</T>}>
           {members

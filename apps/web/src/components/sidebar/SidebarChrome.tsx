@@ -346,7 +346,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               }
               label={
                 teamNeedsSomeone
-                  ? gt`Team, an agent needs someone`
+                  ? gt`Team, something needs you`
                   : teamUnread
                     ? gt`Team, unread messages`
                     : gt({ context: "sidebar link to the team's channels" })`Team`

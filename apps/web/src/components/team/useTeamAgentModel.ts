@@ -27,11 +27,13 @@ export function useTeamAgentModel({
   environmentId,
   channel,
   picked,
+  preferred,
   mention,
 }: {
   readonly environmentId: EnvironmentId;
   readonly channel: TeamChannel;
   readonly picked: ModelSelection | null;
+  readonly preferred: ModelSelection | null;
   readonly mention: TeamAgentMention | null;
 }) {
   const settings = useEnvironmentSettings(environmentId);
@@ -60,6 +62,9 @@ export function useTeamAgentModel({
     selection !== null &&
     (driver === null ||
       entries.find((entry) => entry.instanceId === selection.instanceId)?.driverKind === driver);
+  const preferredWorks = entries.some(
+    (entry) => entry.instanceId === preferred?.instanceId && entry.enabled && entry.isAvailable,
+  );
   const mentioned = entries.find(
     (entry) => entry.driverKind === driver && entry.enabled && entry.isAvailable,
   );
@@ -67,11 +72,13 @@ export function useTeamAgentModel({
     mentioned && getDefaultProviderInstanceModel(providers, mentioned.instanceId);
   const selection = runsDriver(picked)
     ? picked
-    : runsDriver(usual)
-      ? usual
-      : mentioned && mentionedModel
-        ? createModelSelection(mentioned.instanceId, mentionedModel)
-        : null;
+    : preferredWorks
+      ? preferred
+      : runsDriver(usual)
+        ? usual
+        : mentioned && mentionedModel
+          ? createModelSelection(mentioned.instanceId, mentionedModel)
+          : null;
   return {
     entries,
     providers,
