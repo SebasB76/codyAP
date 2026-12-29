@@ -40,7 +40,7 @@ const authorOf = ({ author }: TeamEntry) =>
 const line = (entry: TeamEntry, channel: string | undefined) =>
   `- [${entry.id}]${channel === undefined ? "" : ` #${channel}:`} ${clip(entry.kind === "work" ? (entry.title ?? entry.text) : entry.text, NOTE_MAX)} (${authorOf(entry)}, ${entry.updatedAt.slice(0, 10)})`;
 
-export const customerLine = (customer: TeamCustomer) =>
+const customerLine = (customer: TeamCustomer) =>
   [
     `- [${customer.id}] ${customer.name}: ${customer.stage}`,
     ...(customer.objection === null ? [] : [`objection: ${clip(customer.objection, 120)}`]),

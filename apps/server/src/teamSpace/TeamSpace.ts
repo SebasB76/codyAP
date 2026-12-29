@@ -1,7 +1,6 @@
 import {
   EMPTY_TEAM_SPACE_STATE,
   type TeamChannel,
-  type TeamChannelId,
   type TeamCustomer,
   type TeamCustomerId,
   type TeamEntry,

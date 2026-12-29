@@ -211,7 +211,7 @@ export const byNextStep = (customers: ReadonlyArray<TeamCustomer>) =>
 
 const MEMBER_EDGE = "[\\p{L}\\p{N}_-]";
 
-export const mentionsMember = (text: string, member: string) =>
+const mentionsMember = (text: string, member: string) =>
   new RegExp(
     `(?<!${MEMBER_EDGE})@${member.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!${MEMBER_EDGE})`,
     "iu",

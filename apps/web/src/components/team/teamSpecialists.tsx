@@ -9,6 +9,7 @@ import support from "../../assets/hats/support.svg";
 import finance from "../../assets/hats/finance.svg";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
+import { channelNameFrom } from "./team.logic";
 import { CodyapMark } from "../CodyapMark";
 
 const HATS: Partial<Record<TeamSpecialistRole, string>> = {
@@ -97,4 +98,4 @@ export const specialistSummary = (
 };
 
 export const specialistMention = (specialist: TeamSpecialist, resolve: MessageResolver) =>
-  specialistLabel(specialist, resolve).toLowerCase().trim().replace(/\s+/gu, "-");
+  channelNameFrom(specialistLabel(specialist, resolve)) || specialist.handle;

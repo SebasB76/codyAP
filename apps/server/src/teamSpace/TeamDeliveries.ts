@@ -99,7 +99,7 @@ const deliveriesOf = (
     const lead = byId.get(leadId);
     const assigned = space.entries.filter(({ assignedBy }) => assignedBy === leadId);
     if (lead?.thread == null || !isOwn(lead)) return [];
-    if (assigned.some(({ status }) => status === "working")) return [];
+    if (assigned.some(({ status }) => status === "working" || status === "waiting")) return [];
     const finished = assigned.filter(({ delivery }) => delivery === "pending");
     return [
       {

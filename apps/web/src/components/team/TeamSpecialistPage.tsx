@@ -1,4 +1,5 @@
 import { TEAM_SPECIALIST_NAME_MAX, type TeamSpecialist } from "@t3tools/contracts/teamSpace";
+import * as Equal from "effect/Equal";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useId, useState } from "react";
@@ -55,7 +56,7 @@ function SpecialistForm({ specialist }: { readonly specialist: TeamSpecialist | 
     specialist === null ||
     typedName !== (specialist.name ?? "") ||
     instructions.trim() !== specialist.instructions ||
-    model !== specialist.model;
+    !Equal.equals(model, specialist.model);
   const complete = handle !== "" && (!custom || instructions.trim() !== "");
 
   return (

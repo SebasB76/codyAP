@@ -314,14 +314,13 @@ const make = Effect.gen(function* () {
       return specialist;
     }, internal),
     removeSpecialist: Effect.fn("TeamCatalogStore.removeSpecialist")(function* (id) {
-      const owned = (yield* routines).filter((routine) => routine.specialistId === id);
-      yield* Effect.forEach(owned, (routine) => removeRoutine(routine.id), { discard: true });
-      const removed = yield* sql`
-        DELETE FROM specialists WHERE id = ${id} AND role = 'custom' RETURNING id
-      `;
-      if (removed.length === 0) {
+      const specialist = (yield* specialists).find((known) => known.id === id);
+      if (specialist?.role !== "custom") {
         return yield* refuse("not_found", "Only specialists the team created can be deleted.");
       }
+      const owned = (yield* routines).filter((routine) => routine.specialistId === id);
+      yield* Effect.forEach(owned, (routine) => removeRoutine(routine.id), { discard: true });
+      yield* sql`DELETE FROM specialists WHERE id = ${id}`;
       yield* announce({ type: "specialist-removed", id });
     }, internal),
     saveRoutine: Effect.fn("TeamCatalogStore.saveRoutine")(function* (member, input) {

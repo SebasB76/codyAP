@@ -1,6 +1,7 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   TEAM_ENTRY_FILES_MAX,
+  TEAM_FILE_BYTES_MAX,
   type TeamChannel,
   type TeamCustomer,
   type TeamEntry,
@@ -113,8 +114,13 @@ const uploadFiles = Effect.fn("mcp.teamSpace.uploadFiles")(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   return yield* Effect.forEach(paths, (file) =>
-    fs.readFile(file).pipe(
-      Effect.mapError(() => invalid(`Could not read ${file}.`)),
+    fs.stat(file).pipe(
+      Effect.filterOrFail(
+        ({ size }) => size <= TEAM_FILE_BYTES_MAX,
+        () => invalid(`${file} is over the size limit.`),
+      ),
+      Effect.andThen(fs.readFile(file)),
+      Effect.catchTag("PlatformError", () => Effect.fail(invalid(`Could not read ${file}.`))),
       Effect.flatMap((content) =>
         team
           .upload({
@@ -393,9 +399,7 @@ export const layer = McpToolAccess.toLayer(TeamSpaceToolkit, {
     ({ specialist, request }) =>
       Effect.gen(function* () {
         const { thread } = yield* McpInvocationContext.McpInvocationContext;
-        const space = yield* readSpace;
-        const lead = yield* ownWork(space);
-        if (thread === undefined || lead === undefined) {
+        if (thread === undefined) {
           return yield* invalid("The team does not follow this thread, so it cannot assign.");
         }
         const { threadId } = yield* assignToSpecialist({

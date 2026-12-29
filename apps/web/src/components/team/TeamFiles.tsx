@@ -47,24 +47,15 @@ function TeamImage({ file }: { readonly file: TeamFile }) {
     image.src = url;
     return () => URL.revokeObjectURL(url);
   };
-  const open = () =>
-    setPreview({
-      images: [
-        {
-          src: blobUrl(content, file.mimeType),
-          name: file.name,
-          mimeType: file.mimeType,
-          ownsSrc: true,
-        },
-      ],
-      index: 0,
-    });
   return (
     <>
       <button
         type="button"
-        onClick={open}
-        className="block max-w-full cursor-zoom-in overflow-hidden rounded-lg border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={(event) => {
+          const src = event.currentTarget.querySelector("img")?.src ?? null;
+          setPreview({ images: [{ src, name: file.name, mimeType: file.mimeType }], index: 0 });
+        }}
+        className="block max-w-full cursor-zoom-in overflow-hidden rounded-lg border outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <img ref={show} alt={file.name} className="block max-h-72 max-w-full object-contain" />
       </button>
@@ -102,7 +93,7 @@ function TeamDownload({ file }: { readonly file: TeamFile }) {
         if (result._tag === "Success") saveToDisk(result.value.content, file);
         else reportFailure(gt`Could not download the file`, teamFailure(result, m));
       }}
-      className="flex min-h-11 max-w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-card px-3 py-2 text-start text-sm outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-64"
+      className="flex min-h-11 max-w-full cursor-pointer items-center gap-2.5 rounded-lg border bg-card px-3 py-2 text-start text-sm outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-64"
     >
       <FileIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0">

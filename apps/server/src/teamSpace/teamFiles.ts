@@ -8,6 +8,7 @@ import * as TeamSpace from "./TeamSpace.ts";
 import { refuse } from "./teamSpaceFailures.ts";
 
 const FOLDER = "team-files";
+const UNUSABLE_NAMES = new Set(["", ".", ".."]);
 
 export const saveTeamFile = Effect.fn("teamFiles.saveTeamFile")(function* (id: TeamFileId) {
   const team = yield* TeamSpace.TeamSpace;
@@ -16,7 +17,8 @@ export const saveTeamFile = Effect.fn("teamFiles.saveTeamFile")(function* (id: T
   const { stateDir } = yield* ServerConfig.ServerConfig;
   const { file, content } = yield* team.download(id);
   const folder = path.join(stateDir, FOLDER, path.basename(file.id));
-  const target = path.join(folder, path.basename(file.name.replaceAll("\\", "/")));
+  const name = path.basename(file.name.replaceAll("\\", "/")).replaceAll(/\p{Cc}/gu, "");
+  const target = path.join(folder, UNUSABLE_NAMES.has(name) ? "file" : name);
   return yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 }).pipe(
     Effect.andThen(fs.writeFile(target, content, { mode: 0o600 })),
     Effect.as(target),

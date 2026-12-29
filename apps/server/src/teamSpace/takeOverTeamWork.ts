@@ -1,6 +1,7 @@
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type TeamSpaceTakeOverInput, TeamSpaceError } from "@t3tools/contracts/teamSpace";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -67,6 +68,7 @@ export const takeOverTeamWork = Effect.fn("takeOverTeamWork")(function* ({
 }: TeamSpaceTakeOverInput) {
   const team = yield* TeamSpace.TeamSpace;
   const imports = yield* ThreadImport.ThreadImportService;
+  const digest = yield* Digest.Digest;
   const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
   const context = yield* Effect.context<
     FileSystem.FileSystem | HandoffGit.HandoffGit | Path.Path | ServerConfig.ServerConfig
@@ -77,14 +79,20 @@ export const takeOverTeamWork = Effect.fn("takeOverTeamWork")(function* ({
   if (entry == null || entry.thread === null || channel === undefined) {
     return yield* new TeamSpaceError({ reason: "not_found", message: "That work is gone." });
   }
-  const source = entry.thread;
+  const origin = entry.thread;
   const { member } = entry.author;
 
   const taking = yield* Effect.gen(function* () {
     const setup = yield* teamThreadSetup(channel, undefined);
     const { handoffId, title, messages, work } = yield* team.takeOver(id);
+    const source = { ...origin, handoffId };
+    yield* team.placeThread(yield* ThreadImport.importedThreadId(digest, source), {
+      channelId: channel.id,
+      specialistId: entry.specialistId,
+      assignedBy: null,
+    });
     const { threadId } = yield* imports.importThread({
-      source: { ...source, handoffId },
+      source,
       projectId: setup.project.id,
       title,
       modelSelection: setup.modelSelection,

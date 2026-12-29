@@ -8,7 +8,7 @@ import { SpecialistFace, specialistLabel } from "./teamSpecialists";
 
 type Authored = Pick<TeamEntry, "author" | "specialistId">;
 
-export function useEntrySpecialist({ author, specialistId }: Authored) {
+function useEntrySpecialist({ author, specialistId }: Authored) {
   const { specialists } = useTeamContext();
   return author.agent === null ? undefined : specialists.find(({ id }) => id === specialistId);
 }

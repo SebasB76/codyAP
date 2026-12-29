@@ -146,10 +146,13 @@ function Decide({ entry }: { readonly entry: TeamEntry }) {
   const blocked = !canWrite || saving;
   const settle = async (outcome: "approved" | "changes" | "rejected") => {
     setSaving(true);
-    const said = comment.trim();
     const result = await decide({
       environmentId,
-      input: { id: entry.id, outcome, ...(said === "" ? {} : { comment: said }) },
+      input: {
+        id: entry.id,
+        outcome,
+        ...(outcome === "changes" ? { comment: comment.trim() } : {}),
+      },
     });
     setSaving(false);
     reportFailure(gt`Could not save the decision`, teamFailure(result, m));

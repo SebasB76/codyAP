@@ -58,45 +58,42 @@ const launch = Effect.fn("askTeamAgent.launch")(function* ({
   );
   const id = yield* random.uuidV4();
   const title = firstLineTitle(text) ?? channel.name;
-  yield* team.placeThread(ThreadId.make(id), {
+  const threadId = ThreadId.make(id);
+  yield* team.placeThread(threadId, { channelId: channel.id, specialistId, assignedBy });
+  const work = yield* team.reportWork({
     channelId: channel.id,
+    agent: modelSelection.instanceId,
+    thread: { environmentId, threadId },
+    title,
+    text: "",
+    status: "working",
+    replyTo,
+    pullRequests: [],
+    request: null,
     specialistId,
     assignedBy,
   });
-  const { threadId } = yield* launches.launch({
-    commandId: CommandId.make(`team-space-ask:${id}`),
-    threadId: ThreadId.make(id),
-    projectId: project.id,
-    title,
-    generateTitle: true,
-    modelSelection,
-    runtimeMode: settings.defaultRuntimeMode,
-    interactionMode: "default",
-    workspaceStrategy:
-      channel.repository === null ? { type: "root" } : yield* ownWorktree(project.workspaceRoot),
-    initialMessage: {
-      messageId: MessageId.make(id),
-      text: yield* withTeamFiles(text, files),
-      attachments: [],
-    },
-    createdBy: "user",
-    creationSource: "web",
-  });
-  yield* team
-    .reportWork({
-      channelId: channel.id,
-      agent: modelSelection.instanceId,
-      thread: { environmentId, threadId },
+  yield* Effect.gen(function* () {
+    yield* launches.launch({
+      commandId: CommandId.make(`team-space-ask:${id}`),
+      threadId,
+      projectId: project.id,
       title,
-      text: "",
-      status: "working",
-      replyTo,
-      pullRequests: [],
-      request: null,
-      specialistId,
-      assignedBy,
-    })
-    .pipe(Effect.catch((cause) => Effect.logWarning("the team was not told", { cause })));
+      generateTitle: true,
+      modelSelection,
+      runtimeMode: settings.defaultRuntimeMode,
+      interactionMode: "default",
+      workspaceStrategy:
+        channel.repository === null ? { type: "root" } : yield* ownWorktree(project.workspaceRoot),
+      initialMessage: {
+        messageId: MessageId.make(id),
+        text: yield* withTeamFiles(text, files),
+        attachments: [],
+      },
+      createdBy: "user",
+      creationSource: "web",
+    });
+  }).pipe(Effect.tapCause(() => Effect.ignore(team.remove(work.id))));
   return { threadId };
 });
 

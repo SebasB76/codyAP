@@ -472,7 +472,11 @@ const make = Effect.gen(function* () {
         return yield* refuse("not_found", "That entry is not an agent's work.");
       }
       const said = { channelId: work.channelId, kind: "message", replyTo: id } as const;
-      if (work.text !== "" && work.status !== "working") {
+      const [previous] = yield* sql<{ text: string }>`
+        SELECT text FROM entries WHERE reply_to = ${id} AND kind = 'message' AND agent IS NOT NULL
+        ORDER BY position DESC LIMIT 1
+      `;
+      if (work.text !== "" && work.status !== "working" && previous?.text !== work.text) {
         yield* write({ ...said, ...work.author, text: work.text, specialistId: work.specialistId });
       }
       return yield* write({ ...said, member, agent: null, text, files, delivery: "pending" });
@@ -529,7 +533,7 @@ const make = Effect.gen(function* () {
       const settled = yield* sql`
         UPDATE entries SET delivery = 'delivered'
         WHERE ${sql.in("id", ids)} AND delivery = 'pending'
-          AND (member = ${member} OR reply_to IN (SELECT id FROM entries WHERE member = ${member}))
+          AND ((member = ${member} AND kind <> 'message') OR reply_to IN (SELECT id FROM entries WHERE member = ${member}))
         RETURNING ${entryColumns}
       `.pipe(Effect.flatMap(decodeEntries));
       yield* Effect.forEach(settled, (row) => announce({ type: "entry", entry: toEntry(row) }), {
@@ -576,7 +580,8 @@ const make = Effect.gen(function* () {
           assigned_by = COALESCE(entries.assigned_by, excluded.assigned_by),
           delivery = CASE
             WHEN COALESCE(entries.assigned_by, excluded.assigned_by) IS NOT NULL
-              AND entries.status = 'working' AND excluded.status <> 'working' THEN 'pending'
+              AND entries.status IN ('working', 'waiting')
+              AND excluded.status NOT IN ('working', 'waiting') THEN 'pending'
             ELSE entries.delivery END,
           updated_at = excluded.updated_at
         RETURNING ${entryColumns}
