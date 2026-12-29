@@ -34,7 +34,7 @@ Type `@` to call one. A specialist is an agent with a role, and it works with th
 | **Support**     | Prepares answers and guides, and reproduces reported problems    |
 | **Finance**     | Works out costs, prices and what is owed                         |
 
-Give Cody a goal: "@cody this week one coffee shop tries Fidelta". Cody writes the goal down, gives each part to a specialist, checks the results and leaves the team what only a person can do or decide. All of them run on your server and count against your plan, up to 6 at a time.
+Give Cody a goal: "@cody this week one coffee shop tries our app". Cody writes the goal down, gives each part to a specialist, checks the results and leaves the team what only a person can do or decide. All of them run on your server and count against your plan, up to 6 at a time.
 
 Open a specialist in the sidebar to change its name, tell it what your team does differently, or pick its model. Everyone shares these settings. If whoever calls it does not have that model, it uses their usual one. Support and Finance start off: they answer when someone calls them, but Cody gives them no work and their routines do not run. You can also create your own.
 
