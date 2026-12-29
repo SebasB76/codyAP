@@ -120,7 +120,9 @@ const uploadFiles = Effect.fn("mcp.teamSpace.uploadFiles")(function* (
         () => invalid(`${file} is over the size limit.`),
       ),
       Effect.andThen(fs.readFile(file)),
-      Effect.catchTag("PlatformError", () => Effect.fail(invalid(`Could not read ${file}.`))),
+      Effect.catchTags({
+        PlatformError: () => Effect.fail(invalid(`Could not read ${file}.`)),
+      }),
       Effect.flatMap((content) =>
         team
           .upload({
