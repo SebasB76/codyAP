@@ -59,6 +59,11 @@ const launch = Effect.fn("askTeamAgent.launch")(function* ({
   const id = yield* random.uuidV4();
   const title = firstLineTitle(text) ?? channel.name;
   const threadId = ThreadId.make(id);
+  const workspaceStrategy =
+    channel.repository === null
+      ? ({ type: "root" } as const)
+      : yield* ownWorktree(project.workspaceRoot);
+  const request = yield* withTeamFiles(text, files);
   yield* team.placeThread(threadId, { channelId: channel.id, specialistId, assignedBy });
   const work = yield* team.reportWork({
     channelId: channel.id,
@@ -73,8 +78,8 @@ const launch = Effect.fn("askTeamAgent.launch")(function* ({
     specialistId,
     assignedBy,
   });
-  yield* Effect.gen(function* () {
-    yield* launches.launch({
+  yield* launches
+    .launch({
       commandId: CommandId.make(`team-space-ask:${id}`),
       threadId,
       projectId: project.id,
@@ -83,17 +88,12 @@ const launch = Effect.fn("askTeamAgent.launch")(function* ({
       modelSelection,
       runtimeMode: settings.defaultRuntimeMode,
       interactionMode: "default",
-      workspaceStrategy:
-        channel.repository === null ? { type: "root" } : yield* ownWorktree(project.workspaceRoot),
-      initialMessage: {
-        messageId: MessageId.make(id),
-        text: yield* withTeamFiles(text, files),
-        attachments: [],
-      },
+      workspaceStrategy,
+      initialMessage: { messageId: MessageId.make(id), text: request, attachments: [] },
       createdBy: "user",
       creationSource: "web",
-    });
-  }).pipe(Effect.tapCause(() => Effect.ignore(team.remove(work.id))));
+    })
+    .pipe(Effect.onError(() => Effect.ignore(team.remove(work.id))));
   return { threadId };
 });
 
