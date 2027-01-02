@@ -152,6 +152,8 @@ import * as HomeWidgets from "./homeWidgets.ts";
 import * as TeamSpace from "./teamSpace/TeamSpace.ts";
 import * as TeamSpaceFavors from "./teamSpace/TeamSpaceFavors.ts";
 import * as TeamSpaceReports from "./teamSpace/TeamSpaceReports.ts";
+import * as TeamDeliveries from "./teamSpace/TeamDeliveries.ts";
+import * as TeamRoutines from "./teamSpace/TeamRoutines.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
@@ -865,6 +867,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   ).pipe(Layer.provide(OrchestrationMilestones.layer), Layer.provide(ProjectionStoreV2.layer)),
   TeamSpaceReports.layer,
   TeamSpaceFavors.layer.pipe(Layer.provide(HandoffGit.layer)),
+  TeamDeliveries.layer,
+  TeamRoutines.layer,
   ProviderUsageLimitsIngestion.layer,
   layerProviderInstallationRefresh,
   ProviderInstallation.layer,

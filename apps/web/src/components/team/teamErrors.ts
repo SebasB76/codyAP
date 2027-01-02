@@ -20,7 +20,7 @@ const teamErrorMessage = (error: unknown, resolve: MessageResolver): string => {
     case "offline":
       return resolve(msg("The team space is not answering. Try again in a moment."));
     case "name_taken":
-      return resolve(msg("There is already a channel with that name."));
+      return resolve(msg("That name is already taken."));
     case "repository_taken":
       return resolve(msg("Another channel already follows that repository."));
     case "not_yours":
@@ -31,6 +31,12 @@ const teamErrorMessage = (error: unknown, resolve: MessageResolver): string => {
       return resolve(msg("The server where that work lives is not connected."));
     case "already_answered":
       return resolve(msg("Someone already answered that question."));
+    case "too_large":
+      return resolve(msg("That file is too big. The limit is 8 MB."));
+    case "too_many":
+      return resolve(
+        msg("Too many specialists are already working on this. Wait for one to finish."),
+      );
     case "unauthorized":
       return resolve(msg("This server no longer has access to the team space."));
     default:

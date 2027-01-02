@@ -1,6 +1,6 @@
 import type { TeamChannel } from "@t3tools/contracts/teamSpace";
 import { T, useGT } from "gt-react";
-import { BotIcon, HashIcon, SignpostIcon, SquareCheckIcon } from "lucide-react";
+import { BotIcon, HashIcon, SignpostIcon, SquareCheckIcon, TargetIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { TeamComposerMode } from "./team.logic";
@@ -41,7 +41,7 @@ export function TeamEmptyChannel({
 }: {
   readonly channel: TeamChannel;
   readonly onlyChannel: boolean;
-  readonly onStart: (mode: TeamComposerMode) => void;
+  readonly onStart: (mode: TeamComposerMode | null, text?: string) => void;
   readonly onNewChannel: () => void;
 }) {
   const gt = useGT();
@@ -61,6 +61,12 @@ export function TeamEmptyChannel({
             onClick={onNewChannel}
           />
         ) : null}
+        <FirstStep
+          icon={<TargetIcon aria-hidden />}
+          title={gt`Give Cody a goal`}
+          description={gt`It splits the work between the specialists and brings you what is left to decide.`}
+          onClick={() => onStart(null, "@cody ")}
+        />
         <FirstStep
           icon={<BotIcon aria-hidden />}
           title={gt`Ask your agent`}

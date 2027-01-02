@@ -994,6 +994,9 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "widget-delete":
     case "team-write":
     case "team-update":
+    case "team-approval":
+    case "team-assign":
+    case "team-customer-save":
     case "mcp-server-update":
     case "mcp-server-remove":
     case "attachment-prepare":

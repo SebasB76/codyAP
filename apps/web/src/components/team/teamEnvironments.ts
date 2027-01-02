@@ -1,12 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "../../connection/catalog";
 import { environmentPresentations, environmentSummaries } from "../../state/presentation";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { expectsPrimaryEnvironment } from "../../state/shell";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { readEnvironmentScope } from "../../state/session";
 import { environmentStartingAtom } from "../workflows/useWorkflowEnvironmentIds";
 
 const teamEnvironmentIdsAtom = Atom.make((get): ReadonlyArray<EnvironmentId> => {
@@ -41,3 +44,7 @@ export function useTeamEnvironmentId() {
 export function useTeamStarting() {
   return useAtomValue(teamStartingAtom);
 }
+
+export const readCanBringTeammate = (environmentId: EnvironmentId) =>
+  appAtomRegistry.get(teamEnvironmentIdsAtom).includes(environmentId) &&
+  readEnvironmentScope(environmentId, AuthOrchestrationOperateScope);

@@ -1,6 +1,13 @@
 import type { TeamChannel, TeamEntry } from "@t3tools/contracts/teamSpace";
 import { T, useGT, useMessages } from "gt-react";
-import { MessageSquareIcon, SignpostIcon, SquareCheckIcon } from "lucide-react";
+import {
+  BrainIcon,
+  MessageSquareIcon,
+  SignpostIcon,
+  SquareCheckIcon,
+  StampIcon,
+  TargetIcon,
+} from "lucide-react";
 import { useRef, useState, type RefObject } from "react";
 
 import { serverEnvironment } from "../../state/server";
@@ -15,7 +22,7 @@ import {
   CommandList,
   CommandPanel,
 } from "../ui/command";
-import { TeamAgentIcon, teamAuthorName } from "./teamAgents";
+import { TeamAuthorIcon, TeamAuthorName } from "./TeamAuthor";
 import { useTeamContext } from "./teamContext";
 import { teamFailure } from "./teamErrors";
 import { TeamTime } from "./TeamTime";
@@ -70,7 +77,13 @@ function EntryIcon({ entry }: { readonly entry: TeamEntry }) {
     case "task":
       return <SquareCheckIcon aria-hidden className="size-4 text-muted-foreground" />;
     case "work":
-      return <TeamAgentIcon agent={entry.author.agent ?? ""} />;
+      return <TeamAuthorIcon entry={entry} />;
+    case "goal":
+      return <TargetIcon aria-hidden className="size-4 text-primary" />;
+    case "memory":
+      return <BrainIcon aria-hidden className="size-4 text-primary" />;
+    case "approval":
+      return <StampIcon aria-hidden className="size-4 text-muted-foreground" />;
     default:
       return <MessageSquareIcon aria-hidden className="size-4 text-muted-foreground" />;
   }
@@ -84,8 +97,6 @@ function SearchResults({
   readonly onPick: (entry: TeamEntry) => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
-  const { me } = useTeamContext();
   const { query, outcome, searching, search } = useTeamSearch();
   const names = new Map(channels.map((channel) => [channel.id, channel.name]));
   const message =
@@ -129,7 +140,9 @@ function SearchResults({
                       </span>
                       <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                         <bdi className="truncate">#{names.get(entry.channelId)}</bdi>
-                        <bdi className="truncate">{teamAuthorName(entry.author, me, m)}</bdi>
+                        <bdi className="truncate">
+                          <TeamAuthorName entry={entry} />
+                        </bdi>
                         <TeamTime at={entry.createdAt} withDate />
                       </span>
                     </span>

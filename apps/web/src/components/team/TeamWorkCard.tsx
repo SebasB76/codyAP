@@ -6,27 +6,29 @@ import {
   CheckIcon,
   CircleStopIcon,
   ForwardIcon,
+  ReplyIcon,
   TriangleAlertIcon,
   UnplugIcon,
 } from "lucide-react";
 import { useState } from "react";
 
-import { cn } from "../../lib/utils";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { textDirection } from "../../textDirection";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import ChatMarkdown from "../ChatMarkdown";
 import { Button, InlineButton } from "../ui/button";
 import { Spinner } from "../ui/spinner";
-import { continuationOf, isLongAnswer, originOf } from "./team.logic";
-import { TeamAgentIcon, teamAuthorName } from "./teamAgents";
+import { continuationOf, originOf, repliesTo } from "./team.logic";
+import { TeamAuthorIcon, TeamAuthorName } from "./TeamAuthor";
 import { useTeamContext } from "./teamContext";
+import { teamReplyKey, useTeamDraft } from "./teamDraftStore";
 import { reportFailure, TeamEntryMenu } from "./TeamEntryMenu";
 import { teamFailure } from "./teamErrors";
+import { TeamExpandableText } from "./TeamExpandableText";
 import { TeamPullRequestChip } from "./TeamPullRequestLink";
 import { TeamQuestions } from "./TeamQuestions";
+import { TeamReplies, TeamReplyBox } from "./TeamReplies";
 import { TeamTime } from "./TeamTime";
 
 export function TeamWorkStatus({ entry }: { readonly entry: TeamEntry }) {
@@ -201,16 +203,17 @@ export function TeamWorkCard({
   readonly onExpand: () => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
-  const { me } = useTeamContext();
-  const [expanded, setExpanded] = useState(false);
-  const long = isLongAnswer(entry.text);
+  const { environmentId, canWrite, entries } = useTeamContext();
+  const draft = useTeamDraft(teamReplyKey(environmentId, entry.id));
+  const [replying, setReplying] = useState(draft.text !== "" || draft.files.length > 0);
+  const replies = repliesTo(entries, entry);
+  const answered = replies.some(({ author, text }) => author.agent !== null && text === entry.text);
   const title = entry.title ?? gt`Untitled thread`;
   return (
     <article className="group/entry rounded-lg border bg-card text-sm">
       <header className="flex items-start gap-2.5 px-3 pt-2.5 pb-2">
         <span className="mt-0.5 shrink-0">
-          <TeamAgentIcon agent={entry.author.agent ?? ""} />
+          <TeamAuthorIcon entry={entry} />
         </span>
         <div className="min-w-0 flex-1">
           <h3
@@ -220,7 +223,9 @@ export function TeamWorkCard({
             {title}
           </h3>
           <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-            <span className="min-w-0 truncate">{teamAuthorName(entry.author, me, m)}</span>
+            <span className="min-w-0 truncate">
+              <TeamAuthorName entry={entry} />
+            </span>
             <TeamTime at={entry.createdAt} />
           </p>
         </div>
@@ -229,26 +234,10 @@ export function TeamWorkCard({
           <TeamWorkStatus entry={entry} />
         </span>
       </header>
-      {entry.text === "" ? null : (
+      <TeamReplies work={entry} replies={replies} onExpand={onExpand} />
+      {entry.text === "" || answered ? null : (
         <div className="border-t px-3 py-2.5">
-          <div className={cn(long && !expanded && "max-h-36 overflow-hidden mask-b-from-50%")}>
-            <ChatMarkdown text={entry.text} cwd={undefined} />
-          </div>
-          {long ? (
-            <p className="mt-1.5 text-xs">
-              <InlineButton
-                tone="muted"
-                touchTarget="padded"
-                aria-expanded={expanded}
-                onClick={() => {
-                  onExpand();
-                  setExpanded(!expanded);
-                }}
-              >
-                {expanded ? <T>Show less</T> : <T>Read the whole answer</T>}
-              </InlineButton>
-            </p>
-          ) : null}
+          <TeamExpandableText text={entry.text} onExpand={onExpand} />
         </div>
       )}
       {entry.request === null || entry.request.questions.length === 0 ? null : (
@@ -262,10 +251,17 @@ export function TeamWorkCard({
         </p>
       )}
       <RelatedWork entry={entry} />
+      {replying ? <TeamReplyBox work={entry} onDone={() => setReplying(false)} /> : null}
       <footer className="flex flex-wrap items-center gap-1.5 px-3 pb-2.5">
         {entry.pullRequests.map((pullRequest) => (
           <TeamPullRequestChip key={pullRequest.url} pullRequest={pullRequest} />
         ))}
+        {replying || !canWrite || entry.request !== null ? null : (
+          <Button size="xs" variant="outline" onClick={() => setReplying(true)}>
+            <ReplyIcon />
+            <T context="button, opens a box to reply to an agent">Reply</T>
+          </Button>
+        )}
         <TakeOverButton entry={entry} />
         <TeamThreadLink entry={entry} />
       </footer>

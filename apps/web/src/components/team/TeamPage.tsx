@@ -28,21 +28,24 @@ import { SidebarInset, useSidebar } from "../ui/sidebar";
 import { Skeleton } from "../ui/skeleton";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { NewChannelDialog } from "./NewChannelDialog";
-import { channelEntries, teamNow, workingCounts } from "./team.logic";
+import { channelEntries, neededCount, shownWithin, workingCounts } from "./team.logic";
 import { TeamChannelList } from "./TeamChannelList";
 import { TeamChannelView } from "./TeamChannelView";
 import { TeamContext } from "./teamContext";
+import { TeamCustomers } from "./TeamCustomers";
 import { useTeamEnvironmentIds, useTeamStarting } from "./teamEnvironments";
 import { TeamKnowledgePanel } from "./TeamKnowledgePanel";
 import { TeamNow } from "./TeamNow";
 import { TeamSearchDialog } from "./TeamSearchDialog";
-import { useTeamSpace, useUnreadChannels } from "./useTeamSpace";
+import { TeamSpecialistPage } from "./TeamSpecialistPage";
+import { useTeamNow, useTeamSpace, useUnreadChannels } from "./useTeamSpace";
 
 export interface TeamSearch {
   readonly env?: string | undefined;
   readonly channel?: string | undefined;
   readonly entry?: string | undefined;
-  readonly view?: "now" | undefined;
+  readonly view?: "now" | "customers" | "specialist" | undefined;
+  readonly specialist?: string | undefined;
 }
 
 function TeamHeader({ children }: { readonly children: ReactNode }) {
@@ -202,9 +205,11 @@ function TeamSpaceView({
   const [focusKey, setFocusKey] = useState(0);
 
   const named = space.channels.find((channel) => channel.name === search.channel);
-  const showsNow = search.view === "now";
-  const channel = showsNow ? undefined : (named ?? (phone ? undefined : space.channels[0]));
-  const now = teamNow(space);
+  const { view } = search;
+  const channel =
+    view === undefined ? (named ?? (phone ? undefined : space.channels[0])) : undefined;
+  const specialist = space.specialists.find(({ handle }) => handle === search.specialist) ?? null;
+  const now = useTeamNow(environmentId, space);
   const entries = channel ? channelEntries(space.entries, channel.id, found) : [];
   const newChannel = () => setCreating(true);
   const openEntry = (entry: TeamEntry) => {
@@ -216,17 +221,19 @@ function TeamSpaceView({
     if (!space.entries.some(({ id }) => id === entry.id)) setFound([...found, entry]);
     void navigate({
       to: "/team",
-      search: { env: environmentId, channel: target.name, entry: entry.id },
+      search: {
+        env: environmentId,
+        channel: target.name,
+        entry: shownWithin(space.entries, entry),
+      },
     });
   };
   const knowledgeTitle = gt`What the team knows`;
 
   return (
-    <TeamContext
-      value={{ environmentId, me: space.me, entries: space.entries, canWrite, openEntry }}
-    >
+    <TeamContext value={{ ...space, environmentId, canWrite, openEntry }}>
       <TeamHeader>
-        {phone && (channel || showsNow) ? (
+        {phone && (channel || view) ? (
           <Button
             size="icon-sm"
             variant="ghost"
@@ -263,8 +270,12 @@ function TeamSpaceView({
             </>
           ) : (
             <h1 className="text-sm font-semibold">
-              {showsNow ? (
+              {view === "now" ? (
                 <T context="team page that shows what is happening">Right now</T>
+              ) : view === "customers" ? (
+                <T>Customers</T>
+              ) : view === "specialist" ? (
+                <T context="the team's agents, each with a role">Specialists</T>
               ) : (
                 <T context="the page where the team talks">Team</T>
               )}
@@ -292,21 +303,26 @@ function TeamSpaceView({
         </div>
       </TeamHeader>
       <div className="flex min-h-0 min-w-0 flex-1">
-        {phone && (channel || showsNow) ? null : (
+        {phone && (channel || view) ? null : (
           <aside className="w-full shrink-0 md:w-56 md:border-e">
             <TeamChannelList
               channels={space.channels}
               members={space.members}
               activeId={channel?.id ?? null}
-              showsNow={showsNow}
-              needed={now.waiting.length + now.stuck.length}
+              view={view}
+              specialist={search.specialist}
+              needed={neededCount(now)}
               unread={unread}
               working={workingCounts(space.entries)}
               onNewChannel={newChannel}
             />
           </aside>
         )}
-        {showsNow ? <TeamNow now={now} channels={space.channels} /> : null}
+        {view === "now" ? <TeamNow now={now} channels={space.channels} /> : null}
+        {view === "customers" ? <TeamCustomers /> : null}
+        {view === "specialist" ? (
+          <TeamSpecialistPage key={specialist?.id ?? "new"} specialist={specialist} />
+        ) : null}
         {channel ? (
           <TeamChannelView
             key={channel.id}
@@ -322,7 +338,7 @@ function TeamSpaceView({
         {channel && wide && panelShown ? (
           <aside aria-label={knowledgeTitle} className="flex w-76 shrink-0 flex-col border-s">
             <h2 className="px-4 pt-3.5 text-sm font-semibold">{knowledgeTitle}</h2>
-            <TeamKnowledgePanel entries={entries} />
+            <TeamKnowledgePanel channelId={channel.id} entries={entries} />
           </aside>
         ) : null}
       </div>
@@ -343,7 +359,7 @@ function TeamSpaceView({
               <XIcon />
             </Button>
           </div>
-          <TeamKnowledgePanel entries={entries} />
+          <TeamKnowledgePanel channelId={channel.id} entries={entries} />
         </RightPanelSheet>
       ) : null}
       <NewChannelDialog

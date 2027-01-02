@@ -3255,7 +3255,7 @@ export function makeClaudeQueryOptions(input: {
               }) +
               (input.teamBriefing === undefined
                 ? ""
-                : `\n${input.teamBriefing.instructions}\n- Load the team tools at once with ToolSearch \`select:mcp__t3-code__t3_team_write,mcp__t3-code__t3_team_ask,mcp__t3-code__t3_team_update,mcp__t3-code__t3_team_read\`.\n\n${input.teamBriefing.notes}\n`) +
+                : `\n${input.teamBriefing.instructions}\n- Load the team tools at once with ToolSearch \`select:mcp__t3-code__t3_team_write,mcp__t3-code__t3_team_ask,mcp__t3-code__t3_team_update,mcp__t3-code__t3_team_read,mcp__t3-code__t3_team_customers,mcp__t3-code__t3_team_save_customer,mcp__t3-code__t3_team_request_approval,mcp__t3-code__t3_team_assign\`.\n\n${input.teamBriefing.notes}\n`) +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
               (browserInstructions ? `\n${CLAUDE_BROWSER_INSTRUCTIONS}\n` : "") +
@@ -3366,6 +3366,7 @@ export const CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS: ReadonlyArray<string> = [
   "mcp__t3-code__t3_mcp_servers_read",
   "mcp__t3-code__t3_theme_read",
   "mcp__t3-code__t3_widget_list",
+  "mcp__t3-code__t3_team_customers",
   "mcp__t3-code__t3_team_read",
   "mcp__t3-code__html_preview",
   "mcp__t3-code__html_render",

@@ -508,20 +508,37 @@ import {
 } from "./homeWidget.ts";
 import {
   TeamChannel,
+  TeamCustomer,
   TeamEntry,
+  TeamFile,
+  TeamFileContent,
+  TeamRoutine,
   TeamSpaceAnswerInput,
   TeamSpaceAskAgentInput,
   TeamSpaceAskAgentResult,
+  TeamSpaceBringInput,
   TeamSpaceCreateChannelInput,
+  TeamSpaceDecideInput,
+  TeamSpaceDownloadInput,
   TeamSpaceError,
   TeamSpaceEvent,
+  TeamSpaceMarkSentInput,
   TeamSpacePostInput,
+  TeamSpaceRemoveCustomerInput,
   TeamSpaceRemoveInput,
+  TeamSpaceRemoveRoutineInput,
+  TeamSpaceRemoveSpecialistInput,
+  TeamSpaceReplyInput,
+  TeamSpaceSaveCustomerInput,
+  TeamSpaceSaveRoutineInput,
+  TeamSpaceSaveSpecialistInput,
   TeamSpaceSearchInput,
   TeamSpaceSearchResult,
   TeamSpaceSubscribeInput,
   TeamSpaceTakeOverInput,
   TeamSpaceUpdateInput,
+  TeamSpaceUploadInput,
+  TeamSpecialist,
 } from "./teamSpace.ts";
 import {
   SecretRequestAnswerInput,
@@ -752,6 +769,18 @@ export const WS_METHODS = {
   teamSpaceAskAgent: "teamSpace.askAgent",
   teamSpaceAnswer: "teamSpace.answer",
   teamSpaceTakeOver: "teamSpace.takeOver",
+  teamSpaceReply: "teamSpace.reply",
+  teamSpaceDecide: "teamSpace.decide",
+  teamSpaceMarkSent: "teamSpace.markSent",
+  teamSpaceSaveSpecialist: "teamSpace.saveSpecialist",
+  teamSpaceRemoveSpecialist: "teamSpace.removeSpecialist",
+  teamSpaceSaveRoutine: "teamSpace.saveRoutine",
+  teamSpaceRemoveRoutine: "teamSpace.removeRoutine",
+  teamSpaceSaveCustomer: "teamSpace.saveCustomer",
+  teamSpaceRemoveCustomer: "teamSpace.removeCustomer",
+  teamSpaceUpload: "teamSpace.upload",
+  teamSpaceDownload: "teamSpace.download",
+  teamSpaceBring: "teamSpace.bring",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
@@ -2825,6 +2854,78 @@ const WsTeamSpaceTakeOverRpc = Rpc.make(WS_METHODS.teamSpaceTakeOver, {
   error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
 });
 
+const WsTeamSpaceReplyRpc = Rpc.make(WS_METHODS.teamSpaceReply, {
+  payload: TeamSpaceReplyInput,
+  success: TeamEntry,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceDecideRpc = Rpc.make(WS_METHODS.teamSpaceDecide, {
+  payload: TeamSpaceDecideInput,
+  success: TeamEntry,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceMarkSentRpc = Rpc.make(WS_METHODS.teamSpaceMarkSent, {
+  payload: TeamSpaceMarkSentInput,
+  success: TeamEntry,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceSaveSpecialistRpc = Rpc.make(WS_METHODS.teamSpaceSaveSpecialist, {
+  payload: TeamSpaceSaveSpecialistInput,
+  success: TeamSpecialist,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceRemoveSpecialistRpc = Rpc.make(WS_METHODS.teamSpaceRemoveSpecialist, {
+  payload: TeamSpaceRemoveSpecialistInput,
+  success: Schema.Void,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceSaveRoutineRpc = Rpc.make(WS_METHODS.teamSpaceSaveRoutine, {
+  payload: TeamSpaceSaveRoutineInput,
+  success: TeamRoutine,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceRemoveRoutineRpc = Rpc.make(WS_METHODS.teamSpaceRemoveRoutine, {
+  payload: TeamSpaceRemoveRoutineInput,
+  success: Schema.Void,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceSaveCustomerRpc = Rpc.make(WS_METHODS.teamSpaceSaveCustomer, {
+  payload: TeamSpaceSaveCustomerInput,
+  success: TeamCustomer,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceRemoveCustomerRpc = Rpc.make(WS_METHODS.teamSpaceRemoveCustomer, {
+  payload: TeamSpaceRemoveCustomerInput,
+  success: Schema.Void,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceUploadRpc = Rpc.make(WS_METHODS.teamSpaceUpload, {
+  payload: TeamSpaceUploadInput,
+  success: TeamFile,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceDownloadRpc = Rpc.make(WS_METHODS.teamSpaceDownload, {
+  payload: TeamSpaceDownloadInput,
+  success: TeamFileContent,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
+const WsTeamSpaceBringRpc = Rpc.make(WS_METHODS.teamSpaceBring, {
+  payload: TeamSpaceBringInput,
+  success: Schema.Void,
+  error: Schema.Union([TeamSpaceError, EnvironmentAuthorizationError]),
+});
+
 const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   payload: GuestShareCreateInput,
   success: GuestShareCreateResult,
@@ -3000,6 +3101,18 @@ export const WsRpcGroup = RpcGroup.make(
   WsTeamSpaceAskAgentRpc,
   WsTeamSpaceAnswerRpc,
   WsTeamSpaceTakeOverRpc,
+  WsTeamSpaceReplyRpc,
+  WsTeamSpaceDecideRpc,
+  WsTeamSpaceMarkSentRpc,
+  WsTeamSpaceSaveSpecialistRpc,
+  WsTeamSpaceRemoveSpecialistRpc,
+  WsTeamSpaceSaveRoutineRpc,
+  WsTeamSpaceRemoveRoutineRpc,
+  WsTeamSpaceSaveCustomerRpc,
+  WsTeamSpaceRemoveCustomerRpc,
+  WsTeamSpaceUploadRpc,
+  WsTeamSpaceDownloadRpc,
+  WsTeamSpaceBringRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

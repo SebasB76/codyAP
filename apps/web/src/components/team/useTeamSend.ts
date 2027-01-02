@@ -1,12 +1,12 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
-import type { TeamChannelId } from "@t3tools/contracts/teamSpace";
+import type { TeamChannelId, TeamSpecialistId } from "@t3tools/contracts/teamSpace";
 import { useMessages } from "gt-react";
 
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { TeamComposerMode } from "./team.logic";
-import { changeTeamDraft, teamDraftKey } from "./teamDraftStore";
+import { changeTeamDraft, type TeamDraftFile, teamDraftKey, uploadedFiles } from "./teamDraftStore";
 import { teamFailure } from "./teamErrors";
 
 const SLOW_SEND_MS = 800;
@@ -16,6 +16,8 @@ export interface TeamSendRequest {
   readonly written: string;
   readonly text: string;
   readonly model: ModelSelection | null;
+  readonly specialistId: TeamSpecialistId | null;
+  readonly files: ReadonlyArray<TeamDraftFile>;
 }
 
 export function useTeamSend(environmentId: EnvironmentId, channelId: TeamChannelId) {
@@ -36,11 +38,13 @@ export function useTeamSend(environmentId: EnvironmentId, channelId: TeamChannel
       }));
     };
   };
-  return async ({ mode, written, text, model }: TeamSendRequest) => {
+  return async ({ mode, written, text, model, specialistId, files }: TeamSendRequest) => {
     const asking = mode === "ask" ? 1 : 0;
     const settled = asking === 1 ? null : announceWhenSlow(text);
+    const attached = uploadedFiles(files);
     changeTeamDraft(key, (draft) => ({
       text: "",
+      files: [],
       mode: null,
       error: null,
       starting: draft.starting + asking,
@@ -49,9 +53,15 @@ export function useTeamSend(environmentId: EnvironmentId, channelId: TeamChannel
       mode === "ask"
         ? await askAgent({
             environmentId,
-            input: { channelId, text, ...(model === null ? {} : { modelSelection: model }) },
+            input: {
+              channelId,
+              text,
+              files: attached,
+              ...(model === null ? {} : { modelSelection: model }),
+              ...(specialistId === null ? {} : { specialistId }),
+            },
           })
-        : await post({ environmentId, input: { channelId, kind: mode, text } });
+        : await post({ environmentId, input: { channelId, kind: mode, text, files: attached } });
     settled?.();
     const error = teamFailure(result, m);
     changeTeamDraft(key, (draft) => ({
@@ -61,6 +71,7 @@ export function useTeamSend(environmentId: EnvironmentId, channelId: TeamChannel
         : {
             error,
             mode,
+            files: [...files, ...draft.files],
             text: draft.text.trim() === "" ? written : `${written}\n\n${draft.text}`,
           }),
     }));

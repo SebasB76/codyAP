@@ -1,5 +1,5 @@
 import { TEAM_ENTRY_TEXT_MAX, type TeamChannel } from "@t3tools/contracts/teamSpace";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   BotIcon,
   MessageSquareIcon,
@@ -7,7 +7,7 @@ import {
   SquareCheckIcon,
   WifiOffIcon,
 } from "lucide-react";
-import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import { type KeyboardEvent, type ReactNode, type RefObject, useState } from "react";
 
 import { ComposerSurface } from "../chat/ComposerSurface";
 import { Button } from "../ui/button";
@@ -15,11 +15,20 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Spinner } from "../ui/spinner";
 import { Textarea } from "../ui/textarea";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
-import { readAgentMention, type TeamComposerMode } from "./team.logic";
+import {
+  mentionBeingTyped,
+  readAgentMention,
+  readSpecialistMention,
+  type TeamComposerMode,
+} from "./team.logic";
+import { TeamAttachButton, TeamDraftFiles } from "./TeamAttachments";
 import { useTeamContext } from "./teamContext";
 import { changeTeamDraft, teamDraftKey, useTeamDraft } from "./teamDraftStore";
+import { matchingMentions, type MentionOption, TeamMentionMenu } from "./TeamMentionMenu";
 import { TeamModelPicker } from "./TeamModelPicker";
+import { SpecialistFace, specialistLabel } from "./teamSpecialists";
 import { useTeamAgentModel } from "./useTeamAgentModel";
+import { useTeamAttachments } from "./useTeamAttachments";
 import { useTeamSend } from "./useTeamSend";
 
 function ModeToggle({
@@ -66,26 +75,48 @@ export function TeamComposer({
   readonly onSend: () => void;
 }) {
   const gt = useGT();
-  const { environmentId, canWrite } = useTeamContext();
+  const m = useMessages();
+  const { environmentId, canWrite, me, members, specialists } = useTeamContext();
   const key = teamDraftKey(environmentId, channel.id);
   const draft = useTeamDraft(key);
+  const attachments = useTeamAttachments(key);
+  const [caret, setCaret] = useState(0);
+  const [picked, setPicked] = useState(0);
+  const [dismissed, setDismissed] = useState<number | null>(null);
   const mention = readAgentMention(draft.text);
-  const mode = draft.mode ?? (mention === null ? "message" : "ask");
+  const called =
+    mention === null
+      ? readSpecialistMention(
+          draft.text,
+          specialists.map((specialist) => ({ specialist, label: specialistLabel(specialist, m) })),
+        )
+      : null;
+  const mode = draft.mode ?? (mention === null && called === null ? "message" : "ask");
   const asked = mode === "ask" ? mention : null;
+  const specialist = mode === "ask" ? (called?.specialist ?? null) : null;
+  const typing = mentionBeingTyped(draft.text, caret);
+  const options =
+    typing === null || typing.start === dismissed
+      ? []
+      : matchingMentions(typing.typed, { specialists, members, me }, m);
+  const highlighted = Math.min(picked, options.length - 1);
   const agent = useTeamAgentModel({
     environmentId,
     channel,
     picked: draft.model,
+    preferred: specialist?.model ?? null,
     mention: asked?.mention ?? null,
   });
   const send = useTeamSend(environmentId, channel.id);
-  const text = asked === null ? draft.text.trim() : asked.request;
+  const text =
+    asked?.request ?? (specialist === null ? undefined : called?.request) ?? draft.text.trim();
   const tooLong = text.length > TEAM_ENTRY_TEXT_MAX;
   const noAgent = mode === "ask" && agent.selection === null;
-  const sendable = canWrite && text !== "" && !tooLong && !noAgent;
+  const uploading = draft.files.some(({ uploaded }) => uploaded === null);
+  const sendable = canWrite && text !== "" && !tooLong && !noAgent && !uploading;
   const name = channel.name;
   const placeholder = {
-    message: gt`Message #${{ name }}`,
+    message: gt`Message #${{ name }}. @ calls Cody or a specialist`,
     ask: gt`Ask your agent to do something in #${{ name }}`,
     decision: gt`What did the team decide?`,
     task: gt`What needs to be done?`,
@@ -101,9 +132,53 @@ export function TeamComposer({
     if (!sendable) return;
     onSend();
     inputRef.current?.focus();
-    void send({ mode, written: draft.text, text, model: agent.selection });
+    void send({
+      mode,
+      written: draft.text,
+      text,
+      model: agent.selection,
+      specialistId: specialist?.id ?? null,
+      files: draft.files,
+    });
+  };
+  const complete = ({ insert }: MentionOption) => {
+    if (typing === null) return;
+    const before = `${draft.text.slice(0, typing.start)}@${insert} `;
+    const next = `${before}${draft.text.slice(caret).trimStart()}`;
+    changeTeamDraft(key, () => ({ text: next, error: null }));
+    setCaret(before.length);
+    setPicked(0);
+    const field = inputRef.current;
+    if (field === null) return;
+    field.focus();
+    requestAnimationFrame(() => field.setSelectionRange(before.length, before.length));
+  };
+  const navigateMentions = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    const option = options[highlighted];
+    if (option === undefined || event.nativeEvent.isComposing) return false;
+    switch (event.key) {
+      case "ArrowDown":
+        setPicked((highlighted + 1) % options.length);
+        return true;
+      case "ArrowUp":
+        setPicked((highlighted - 1 + options.length) % options.length);
+        return true;
+      case "Enter":
+      case "Tab":
+        complete(option);
+        return true;
+      case "Escape":
+        setDismissed(typing?.start ?? null);
+        return true;
+      default:
+        return false;
+    }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (navigateMentions(event)) {
+      event.preventDefault();
+      return;
+    }
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
     submit();
@@ -157,7 +232,13 @@ export function TeamComposer({
         ) : null}
         <ComposerSurface.Shell>
           <ComposerSurface.Host>
-            <div className="relative z-2 [&_textarea]:resize-none">
+            <div
+              className="relative z-2 [&_textarea]:resize-none"
+              onDragOver={attachments.onDragOver}
+              onDrop={attachments.onDrop}
+            >
+              <TeamMentionMenu options={options} highlighted={highlighted} onPick={complete} />
+              <TeamDraftFiles files={draft.files} onRemove={attachments.remove} />
               <Textarea
                 ref={inputRef}
                 unstyled
@@ -167,10 +248,20 @@ export function TeamComposer({
                 value={draft.text}
                 placeholder={placeholder}
                 aria-label={placeholder}
+                aria-autocomplete="list"
+                aria-controls={options.length === 0 ? undefined : "team-mentions"}
+                aria-activedescendant={
+                  options.length === 0 ? undefined : `team-mention-${highlighted}`
+                }
                 onChange={(event) => {
                   const next = event.target.value;
                   changeTeamDraft(key, () => ({ text: next, error: null }));
+                  setCaret(event.target.selectionStart);
+                  setPicked(0);
+                  setDismissed(null);
                 }}
+                onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+                onPaste={attachments.onPaste}
                 onKeyDown={onKeyDown}
               />
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-2 pb-2">
@@ -191,9 +282,23 @@ export function TeamComposer({
                   />
                   <ModeToggle
                     mode="ask"
-                    icon={<BotIcon className="size-3.5" />}
-                    label={gt`Ask my agent`}
-                    hint={gt`Your own agent works on it and answers here. @agent does the same.`}
+                    icon={
+                      specialist === null ? (
+                        <BotIcon className="size-3.5" />
+                      ) : (
+                        <SpecialistFace role={specialist.role} size="sm" />
+                      )
+                    }
+                    label={
+                      specialist === null
+                        ? gt`Ask my agent`
+                        : gt`Ask ${{ name: specialistLabel(specialist, m) }}`
+                    }
+                    hint={
+                      specialist === null
+                        ? gt`Your own agent works on it and answers here. @agent does the same.`
+                        : gt`It works with your account and answers here, for everyone.`
+                    }
                   />
                   <ModeToggle
                     mode="decision"
@@ -209,6 +314,7 @@ export function TeamComposer({
                   />
                 </ToggleGroup>
                 <div className="ms-auto flex min-w-0 items-center gap-1.5">
+                  <TeamAttachButton disabled={!canWrite} onAttach={attachments.attach} />
                   {mode === "ask" ? (
                     <TeamModelPicker
                       environmentId={environmentId}

@@ -1,9 +1,6 @@
-import type { TeamAuthor } from "@t3tools/contracts/teamSpace";
-
 import { cn } from "../../lib/utils";
 import { projectIconColorClassName } from "../../projectIconColors";
 import { deriveProjectIdentity } from "../../projectIdentity";
-import { TeamAgentIcon } from "./teamAgents";
 
 export function TeamMemberAvatar({
   name,
@@ -23,16 +20,6 @@ export function TeamMemberAvatar({
       )}
     >
       {Array.from(name)[0]}
-    </span>
-  );
-}
-
-export function TeamAuthorAvatar({ author }: { readonly author: TeamAuthor }) {
-  return author.agent === null ? (
-    <TeamMemberAvatar name={author.member} />
-  ) : (
-    <span className="flex size-7 shrink-0 items-center justify-center rounded-md border bg-card">
-      <TeamAgentIcon agent={author.agent} />
     </span>
   );
 }

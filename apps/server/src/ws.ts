@@ -185,6 +185,7 @@ import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
 import * as TeamSpace from "./teamSpace/TeamSpace.ts";
 import { askTeamAgent } from "./teamSpace/askTeamAgent.ts";
+import { bringTeammate } from "./teamSpace/bringTeammate.ts";
 import { takeOverTeamWork } from "./teamSpace/takeOverTeamWork.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
@@ -4099,6 +4100,19 @@ const layerWsRpc = (
           [WS_METHODS.teamSpaceAskAgent]: (input) => askTeamAgent(input),
           [WS_METHODS.teamSpaceAnswer]: (input) => teamSpace.answer(input),
           [WS_METHODS.teamSpaceTakeOver]: (input) => takeOverTeamWork(input),
+          [WS_METHODS.teamSpaceReply]: (input) => teamSpace.reply(input),
+          [WS_METHODS.teamSpaceDecide]: (input) => teamSpace.decide(input),
+          [WS_METHODS.teamSpaceMarkSent]: (input) => teamSpace.markSent(input.id),
+          [WS_METHODS.teamSpaceSaveSpecialist]: (input) => teamSpace.saveSpecialist(input),
+          [WS_METHODS.teamSpaceRemoveSpecialist]: (input) => teamSpace.removeSpecialist(input.id),
+          [WS_METHODS.teamSpaceSaveRoutine]: (input) => teamSpace.saveRoutine(input),
+          [WS_METHODS.teamSpaceRemoveRoutine]: (input) => teamSpace.removeRoutine(input.id),
+          [WS_METHODS.teamSpaceSaveCustomer]: (input) =>
+            teamSpace.saveCustomer({ ...input, agent: null }),
+          [WS_METHODS.teamSpaceRemoveCustomer]: (input) => teamSpace.removeCustomer(input.id),
+          [WS_METHODS.teamSpaceUpload]: (input) => teamSpace.upload(input),
+          [WS_METHODS.teamSpaceDownload]: (input) => teamSpace.download(input.id),
+          [WS_METHODS.teamSpaceBring]: (input) => bringTeammate(input),
           [WS_METHODS.homeWidgetsSubscribe]: (_input) => homeWidgets.subscribeList(),
           [WS_METHODS.homeWidgetsApplyEdits]: (input) =>
             Effect.annotateCurrentSpan({ "home_widget.id": input.id }).pipe(

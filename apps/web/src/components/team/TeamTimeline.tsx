@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { Button } from "../ui/button";
-import { buildTimeline, recentDays, type TeamTimelineDay } from "./team.logic";
+import { buildTimeline, holdsEntry, recentDays, type TeamTimelineDay } from "./team.logic";
 import { TeamEntryRow } from "./TeamEntryRow";
 
 const PAGE_ROWS = 60;
@@ -71,8 +71,7 @@ export function TeamTimeline({
           <DayDivider day={day} />
           <ol>
             {day.rows.map((row) => {
-              const focused =
-                row.entry.id === focusId || row.work.some((entry) => entry.id === focusId);
+              const focused = holdsEntry(row, focusId);
               return (
                 <TeamEntryRow
                   key={focused ? `${row.entry.id}:${focusKey}` : row.entry.id}

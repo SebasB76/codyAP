@@ -1,6 +1,6 @@
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { TeamChannelId } from "@t3tools/contracts/teamSpace";
+import type { TeamChannelId, TeamSpaceSnapshot } from "@t3tools/contracts/teamSpace";
 import * as Schema from "effect/Schema";
 import { useEffect } from "react";
 
@@ -9,11 +9,12 @@ import {
   useLocalStorage,
   writeLocalStorageValue,
 } from "../../hooks/useLocalStorage";
+import { useNowMinute } from "../../hooks/useNowMinute";
 import { useEnvironmentConnected } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
-import { teamNow, type TeamSeenEntries, unreadChannels } from "./team.logic";
+import { localDay, neededCount, teamNow, type TeamSeenEntries, unreadChannels } from "./team.logic";
 
 const SeenEntries = Schema.Record(Schema.String, Schema.String);
 const NOTHING_SEEN: TeamSeenEntries = {};
@@ -43,14 +44,19 @@ export function useUnreadChannels(environmentId: EnvironmentId | null) {
   return space ? unreadChannels(space, seen) : new Set<TeamChannelId>();
 }
 
+export function useTeamNow(environmentId: EnvironmentId, space: TeamSpaceSnapshot) {
+  const [seen] = useLocalStorage(seenKey(environmentId), NOTHING_SEEN, SeenEntries);
+  return teamNow(space, seen, localDay(new Date(useNowMinute())));
+}
+
 export function useTeamNeedsSomeone(environmentId: EnvironmentId | null) {
   const live = useEnvironmentQuery(
     environmentId === null ? null : serverEnvironment.teamSpaceLive({ environmentId, input: {} }),
   );
+  const [seen] = useLocalStorage(seenKey(environmentId), NOTHING_SEEN, SeenEntries);
+  const today = localDay(new Date(useNowMinute()));
   const space = live.data?.space;
-  if (!space) return false;
-  const { waiting, stuck } = teamNow(space);
-  return waiting.length + stuck.length > 0;
+  return space ? neededCount(teamNow(space, seen, today)) > 0 : false;
 }
 
 export function useMarkChannelSeen(

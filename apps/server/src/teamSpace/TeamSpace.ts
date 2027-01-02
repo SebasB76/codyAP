@@ -1,17 +1,31 @@
 import {
   EMPTY_TEAM_SPACE_STATE,
   type TeamChannel,
-  type TeamChannelId,
+  type TeamCustomer,
+  type TeamCustomerId,
   type TeamEntry,
   type TeamEntryId,
+  type TeamFile,
+  type TeamFileContent,
+  type TeamFileId,
+  type TeamRoutine,
+  type TeamRoutineId,
   type TeamSpaceAnswerInput,
   type TeamSpaceCreateChannelInput,
+  type TeamSpaceDecideInput,
   TeamSpaceError,
   type TeamSpaceEvent,
   type TeamSpacePostInput,
+  type TeamSpaceReplyInput,
+  type TeamSpaceSaveCustomerInput,
+  type TeamSpaceSaveRoutineInput,
+  type TeamSpaceSaveSpecialistInput,
   type TeamSpaceSearchInput,
   type TeamSpaceState,
   type TeamSpaceUpdateInput,
+  type TeamSpaceUploadInput,
+  type TeamSpecialist,
+  type TeamSpecialistId,
   applyTeamSpaceEvent,
 } from "@t3tools/contracts/teamSpace";
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -37,6 +51,9 @@ import * as RpcSerialization from "effect/rpc/RpcSerialization";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import {
   TEAM_SPACE_PATH,
+  type TeamSpaceApprovalInput,
+  type TeamSpaceClaimRoutineInput,
+  type TeamSpaceFailRoutineInput,
   type TeamFavorEvent,
   type TeamFavorId,
   type TeamFavorOutcome,
@@ -45,7 +62,7 @@ import {
   TeamSpaceRpcs,
   type TeamSpaceWorkInput,
 } from "./protocol.ts";
-import { type TeamBriefing, renderTeamBriefing } from "./teamBriefing.ts";
+import { type TeamBriefing, renderTeamBriefing, type TeamThreadPlace } from "./teamBriefing.ts";
 import { teamSpaceFile } from "./teamSpaceFile.ts";
 
 const RECONNECT_EVERY = "2 seconds";
@@ -75,7 +92,7 @@ export class TeamSpace extends Context.Service<
     readonly state: Effect.Effect<TeamSpaceState>;
     readonly events: Stream.Stream<TeamSpaceEvent>;
     readonly channelOf: (cwd: string) => Effect.Effect<TeamChannel | undefined>;
-    readonly placeThread: (threadId: ThreadId, channelId: TeamChannelId) => Effect.Effect<void>;
+    readonly placeThread: (threadId: ThreadId, place: TeamThreadPlace) => Effect.Effect<void>;
     readonly briefing: (cwd: string, threadId: ThreadId) => Effect.Effect<TeamBriefing | undefined>;
     readonly createChannel: (
       input: TeamSpaceCreateChannelInput,
@@ -86,6 +103,33 @@ export class TeamSpace extends Context.Service<
     readonly update: (input: TeamSpaceUpdateInput) => Effect.Effect<TeamEntry, TeamSpaceError>;
     readonly remove: (id: TeamEntryId) => Effect.Effect<void, TeamSpaceError>;
     readonly reportWork: (input: TeamSpaceWorkInput) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly reply: (input: TeamSpaceReplyInput) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly requestApproval: (
+      input: TeamSpaceApprovalInput,
+    ) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly decide: (input: TeamSpaceDecideInput) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly markSent: (id: TeamEntryId) => Effect.Effect<TeamEntry, TeamSpaceError>;
+    readonly settleDeliveries: (
+      ids: ReadonlyArray<TeamEntryId>,
+    ) => Effect.Effect<void, TeamSpaceError>;
+    readonly saveSpecialist: (
+      input: TeamSpaceSaveSpecialistInput,
+    ) => Effect.Effect<TeamSpecialist, TeamSpaceError>;
+    readonly removeSpecialist: (id: TeamSpecialistId) => Effect.Effect<void, TeamSpaceError>;
+    readonly saveRoutine: (
+      input: TeamSpaceSaveRoutineInput,
+    ) => Effect.Effect<TeamRoutine, TeamSpaceError>;
+    readonly removeRoutine: (id: TeamRoutineId) => Effect.Effect<void, TeamSpaceError>;
+    readonly claimRoutine: (
+      input: TeamSpaceClaimRoutineInput,
+    ) => Effect.Effect<boolean, TeamSpaceError>;
+    readonly failRoutine: (input: TeamSpaceFailRoutineInput) => Effect.Effect<void, TeamSpaceError>;
+    readonly saveCustomer: (
+      input: TeamSpaceSaveCustomerInput & { readonly agent: string | null },
+    ) => Effect.Effect<TeamCustomer, TeamSpaceError>;
+    readonly removeCustomer: (id: TeamCustomerId) => Effect.Effect<void, TeamSpaceError>;
+    readonly upload: (input: TeamSpaceUploadInput) => Effect.Effect<TeamFile, TeamSpaceError>;
+    readonly download: (id: TeamFileId) => Effect.Effect<TeamFileContent, TeamSpaceError>;
     readonly answer: (input: TeamSpaceAnswerInput) => Effect.Effect<TeamEntry, TeamSpaceError>;
     readonly takeOver: (id: TeamEntryId) => Effect.Effect<TeamHandover, TeamSpaceError>;
     readonly favors: Stream.Stream<TeamFavorEvent>;
@@ -122,6 +166,21 @@ const withoutTeam = TeamSpace.of({
   update: Effect.fn("TeamSpace.update")(() => notJoined),
   remove: Effect.fn("TeamSpace.remove")(() => notJoined),
   reportWork: Effect.fn("TeamSpace.reportWork")(() => notJoined),
+  reply: Effect.fn("TeamSpace.reply")(() => notJoined),
+  requestApproval: Effect.fn("TeamSpace.requestApproval")(() => notJoined),
+  decide: Effect.fn("TeamSpace.decide")(() => notJoined),
+  markSent: Effect.fn("TeamSpace.markSent")(() => notJoined),
+  settleDeliveries: Effect.fn("TeamSpace.settleDeliveries")(() => notJoined),
+  saveSpecialist: Effect.fn("TeamSpace.saveSpecialist")(() => notJoined),
+  removeSpecialist: Effect.fn("TeamSpace.removeSpecialist")(() => notJoined),
+  saveRoutine: Effect.fn("TeamSpace.saveRoutine")(() => notJoined),
+  removeRoutine: Effect.fn("TeamSpace.removeRoutine")(() => notJoined),
+  claimRoutine: Effect.fn("TeamSpace.claimRoutine")(() => notJoined),
+  failRoutine: Effect.fn("TeamSpace.failRoutine")(() => notJoined),
+  saveCustomer: Effect.fn("TeamSpace.saveCustomer")(() => notJoined),
+  removeCustomer: Effect.fn("TeamSpace.removeCustomer")(() => notJoined),
+  upload: Effect.fn("TeamSpace.upload")(() => notJoined),
+  download: Effect.fn("TeamSpace.download")(() => notJoined),
   answer: Effect.fn("TeamSpace.answer")(() => notJoined),
   takeOver: Effect.fn("TeamSpace.takeOver")(() => notJoined),
   favors: Stream.empty,
@@ -158,7 +217,7 @@ const connect = Effect.fn("TeamSpace.connect")(function* (credentials: TeamSpace
 
   const current = yield* Ref.make(EMPTY_TEAM_SPACE_STATE);
   const changes = yield* PubSub.unbounded<TeamSpaceEvent>();
-  const placed = yield* Ref.make<ReadonlyMap<ThreadId, TeamChannelId>>(new Map());
+  const placed = yield* Ref.make<ReadonlyMap<ThreadId, TeamThreadPlace>>(new Map());
   const favors = yield* Queue.unbounded<TeamFavorEvent>();
   const turn = yield* Semaphore.make(1);
 
@@ -218,18 +277,19 @@ const connect = Effect.fn("TeamSpace.connect")(function* (credentials: TeamSpace
     state: Ref.get(current),
     events,
     channelOf,
-    placeThread: Effect.fn("TeamSpace.placeThread")((threadId, channelId) =>
-      Ref.update(placed, (known) => new Map(known).set(threadId, channelId)),
+    placeThread: Effect.fn("TeamSpace.placeThread")((threadId, place) =>
+      Ref.update(placed, (known) => new Map(known).set(threadId, place)),
     ),
     briefing: Effect.fn("TeamSpace.briefing")(function* (cwd, threadId) {
       const { space } = yield* Ref.get(current);
-      const channelId =
-        space?.entries.find((entry) => entry.thread?.threadId === threadId)?.channelId ??
-        (yield* Ref.get(placed)).get(threadId);
-      const channel = space?.channels.find(({ id }) => id === channelId) ?? (yield* channelOf(cwd));
+      const place: TeamThreadPlace | undefined =
+        (yield* Ref.get(placed)).get(threadId) ??
+        space?.entries.find((entry) => entry.thread?.threadId === threadId);
+      const channel =
+        space?.channels.find(({ id }) => id === place?.channelId) ?? (yield* channelOf(cwd));
       return space === null || channel === undefined
         ? undefined
-        : renderTeamBriefing(space, channel);
+        : renderTeamBriefing(space, channel, place);
     }),
     createChannel: Effect.fn("TeamSpace.createChannel")((input) =>
       call(client.createChannel(input)),
@@ -238,6 +298,31 @@ const connect = Effect.fn("TeamSpace.connect")(function* (credentials: TeamSpace
     update: Effect.fn("TeamSpace.update")((input) => call(client.update(input))),
     remove: Effect.fn("TeamSpace.remove")((id) => call(client.remove({ id }))),
     reportWork: Effect.fn("TeamSpace.reportWork")((input) => call(client.reportWork(input))),
+    reply: Effect.fn("TeamSpace.reply")((input) => call(client.reply(input))),
+    requestApproval: Effect.fn("TeamSpace.requestApproval")((input) =>
+      call(client.requestApproval(input)),
+    ),
+    decide: Effect.fn("TeamSpace.decide")((input) => call(client.decide(input))),
+    markSent: Effect.fn("TeamSpace.markSent")((id) => call(client.markSent({ id }))),
+    settleDeliveries: Effect.fn("TeamSpace.settleDeliveries")((ids) =>
+      call(client.settleDeliveries({ ids })),
+    ),
+    saveSpecialist: Effect.fn("TeamSpace.saveSpecialist")((input) =>
+      call(client.saveSpecialist(input)),
+    ),
+    removeSpecialist: Effect.fn("TeamSpace.removeSpecialist")((id) =>
+      call(client.removeSpecialist({ id })),
+    ),
+    saveRoutine: Effect.fn("TeamSpace.saveRoutine")((input) => call(client.saveRoutine(input))),
+    removeRoutine: Effect.fn("TeamSpace.removeRoutine")((id) => call(client.removeRoutine({ id }))),
+    claimRoutine: Effect.fn("TeamSpace.claimRoutine")((input) => call(client.claimRoutine(input))),
+    failRoutine: Effect.fn("TeamSpace.failRoutine")((input) => call(client.failRoutine(input))),
+    saveCustomer: Effect.fn("TeamSpace.saveCustomer")((input) => call(client.saveCustomer(input))),
+    removeCustomer: Effect.fn("TeamSpace.removeCustomer")((id) =>
+      call(client.removeCustomer({ id })),
+    ),
+    upload: Effect.fn("TeamSpace.upload")((input) => call(client.upload(input), FAVOR_WITHIN)),
+    download: Effect.fn("TeamSpace.download")((id) => call(client.download({ id }), FAVOR_WITHIN)),
     answer: Effect.fn("TeamSpace.answer")((input) => call(client.answer(input), FAVOR_WITHIN)),
     takeOver: Effect.fn("TeamSpace.takeOver")((id) => call(client.takeOver({ id }), FAVOR_WITHIN)),
     favors: Stream.fromQueue(favors),

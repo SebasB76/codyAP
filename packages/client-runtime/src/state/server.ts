@@ -2257,6 +2257,58 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:team-space:take-over",
       tag: WS_METHODS.teamSpaceTakeOver,
     }),
+    replyToTeamAgent: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:reply",
+      tag: WS_METHODS.teamSpaceReply,
+    }),
+    decideTeamApproval: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:decide",
+      tag: WS_METHODS.teamSpaceDecide,
+    }),
+    markTeamMessageSent: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:mark-sent",
+      tag: WS_METHODS.teamSpaceMarkSent,
+    }),
+    saveTeamSpecialist: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:save-specialist",
+      tag: WS_METHODS.teamSpaceSaveSpecialist,
+    }),
+    removeTeamSpecialist: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:remove-specialist",
+      tag: WS_METHODS.teamSpaceRemoveSpecialist,
+    }),
+    saveTeamRoutine: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:save-routine",
+      tag: WS_METHODS.teamSpaceSaveRoutine,
+    }),
+    removeTeamRoutine: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:remove-routine",
+      tag: WS_METHODS.teamSpaceRemoveRoutine,
+    }),
+    saveTeamCustomer: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:save-customer",
+      tag: WS_METHODS.teamSpaceSaveCustomer,
+    }),
+    removeTeamCustomer: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:remove-customer",
+      tag: WS_METHODS.teamSpaceRemoveCustomer,
+    }),
+    uploadTeamFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:upload",
+      tag: WS_METHODS.teamSpaceUpload,
+    }),
+    downloadTeamFile: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:download",
+      tag: WS_METHODS.teamSpaceDownload,
+    }),
+    teamFile: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:team-space:file",
+      tag: WS_METHODS.teamSpaceDownload,
+    }),
+    bringTeammate: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:team-space:bring",
+      tag: WS_METHODS.teamSpaceBring,
+    }),
     deleteScheduledTask: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:delete",
       tag: WS_METHODS.scheduledTasksDelete,

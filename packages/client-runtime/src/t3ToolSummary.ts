@@ -1748,6 +1748,98 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "team-approval": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Asked the team for ${{ count }} approval`,
+                other: part`Asked the team for ${{ count }} approvals`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to ask the team for ${{ count }} approval`,
+                other: part`Tried to ask the team for ${{ count }} approvals`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "team-assign": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Assigned work to ${{ count }} specialist`,
+                other: part`Assigned work to ${{ count }} specialists`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to assign work to ${{ count }} specialist`,
+                other: part`Tried to assign work to ${{ count }} specialists`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "team-customers": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Read the customers ${{ count }} time`,
+                other: part`Read the customers ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to read the customers ${{ count }} time`,
+                other: part`Tried to read the customers ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "team-customer-save": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Saved ${{ count }} customer`,
+                other: part`Saved ${{ count }} customers`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to save ${{ count }} customer`,
+                other: part`Tried to save ${{ count }} customers`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "widget-delete": {
       const count = selected.length;
       label = done
